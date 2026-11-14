@@ -25,6 +25,17 @@ func Open(path string) (*Store, error) {
 	if _, err := db.Exec(schema); err != nil {
 		return nil, fmt.Errorf("migrate: %w", err)
 	}
+	for _, c := range userColumns {
+		var n int
+		if err := db.QueryRow(`SELECT count(*) FROM pragma_table_info('users') WHERE name=?`, c[0]).Scan(&n); err != nil {
+			return nil, err
+		}
+		if n == 0 {
+			if _, err := db.Exec(`ALTER TABLE users ADD COLUMN ` + c[0] + ` ` + c[1]); err != nil {
+				return nil, fmt.Errorf("migrate users.%s: %w", c[0], err)
+			}
+		}
+	}
 	return &Store{db: db}, nil
 }
 
@@ -95,21 +106,78 @@ CREATE TABLE IF NOT EXISTS silences (
     comment TEXT DEFAULT '',
     starts_at TEXT NOT NULL, ends_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS sessions (
+    token TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+    expires_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS integrations (
+    id TEXT PRIMARY KEY, name TEXT NOT NULL,
+    kind TEXT NOT NULL DEFAULT 'generic',  -- generic | alertmanager | grafana
+    token TEXT NOT NULL UNIQUE,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE TABLE IF NOT EXISTS pending_notifications (
+    id TEXT PRIMARY KEY,
+    group_id TEXT NOT NULL REFERENCES alert_groups(id) ON DELETE CASCADE,
+    step INTEGER NOT NULL DEFAULT 0,
+    user_id TEXT NOT NULL, channel TEXT NOT NULL, target TEXT NOT NULL,
+    due_at TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending',
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE INDEX IF NOT EXISTS idx_pending_due ON pending_notifications(status, due_at);
 `
+
+// extra user columns are added via migrate() so existing dbs upgrade.
+var userColumns = [][2]string{
+	{"role", "TEXT NOT NULL DEFAULT 'member'"},
+	{"password_hash", "TEXT DEFAULT ''"},
+	{"rules", "TEXT NOT NULL DEFAULT '[]'"},
+}
 
 // --- entities ---
 
+// NotifyRule is a personal escalation channel: after DelaySeconds
+// send on Channel (target = user's channel address or To override).
+type NotifyRule struct {
+	DelaySeconds int    `json:"delay_seconds"`
+	Channel      string `json:"channel"` // telegram | ntfy | webhook | log
+	To           string `json:"to,omitempty"`
+}
+
 type User struct {
-	ID         string `json:"id"`
-	Name       string `json:"name"`
-	Email      string `json:"email,omitempty"`
-	TelegramID string `json:"telegram_id,omitempty"`
+	ID           string       `json:"id"`
+	Name         string       `json:"name"`
+	Email        string       `json:"email,omitempty"`
+	TelegramID   string       `json:"telegram_id,omitempty"`
+	Role         string       `json:"role"`
+	Rules        []NotifyRule `json:"rules"`
+	PasswordHash string       `json:"-"`
 }
 
 type Team struct {
 	ID      string   `json:"id"`
 	Name    string   `json:"name"`
 	UserIDs []string `json:"user_ids"`
+}
+
+type Integration struct {
+	ID        string    `json:"id"`
+	Name      string    `json:"name"`
+	Kind      string    `json:"kind"` // generic | alertmanager | grafana
+	Token     string    `json:"token"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+type PendingNotify struct {
+	ID      string    `json:"id"`
+	GroupID string    `json:"group_id"`
+	Step    int       `json:"step"`
+	UserID  string    `json:"user_id"`
+	Channel string    `json:"channel"`
+	Target  string    `json:"target"`
+	DueAt   time.Time `json:"due_at"`
+	Status  string    `json:"status"`
 }
 
 type Schedule struct {
@@ -129,24 +197,29 @@ type Silence struct {
 // --- users ---
 
 func (s *Store) PutUser(u User) error {
-	_, err := s.db.Exec(`INSERT INTO users(id,name,email,telegram_id) VALUES(?,?,?,?)
+	rules, _ := json.Marshal(u.Rules)
+	_, err := s.db.Exec(`INSERT INTO users(id,name,email,telegram_id,role,password_hash,rules) VALUES(?,?,?,?,?,?,?)
 		ON CONFLICT(id) DO UPDATE SET name=excluded.name, email=excluded.email,
-		telegram_id=excluded.telegram_id`, u.ID, u.Name, u.Email, u.TelegramID)
+		telegram_id=excluded.telegram_id, role=excluded.role, rules=excluded.rules,
+		password_hash=CASE WHEN excluded.password_hash='' THEN users.password_hash ELSE excluded.password_hash END`,
+		u.ID, u.Name, u.Email, u.TelegramID, u.Role, u.PasswordHash, rules)
 	return err
 }
 
 func (s *Store) Users() ([]User, error) {
-	rows, err := s.db.Query(`SELECT id,name,email,telegram_id FROM users ORDER BY name`)
+	rows, err := s.db.Query(`SELECT id,name,email,telegram_id,COALESCE(role,'member'),COALESCE(rules,'[]') FROM users ORDER BY name`)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var out []User
+	out := []User{}
 	for rows.Next() {
 		var u User
-		if err := rows.Scan(&u.ID, &u.Name, &u.Email, &u.TelegramID); err != nil {
+		var rules string
+		if err := rows.Scan(&u.ID, &u.Name, &u.Email, &u.TelegramID, &u.Role, &rules); err != nil {
 			return nil, err
 		}
+		json.Unmarshal([]byte(rules), &u.Rules)
 		out = append(out, u)
 	}
 	return out, rows.Err()
@@ -154,7 +227,19 @@ func (s *Store) Users() ([]User, error) {
 
 func (s *Store) User(id string) (User, error) {
 	var u User
-	err := s.db.QueryRow(`SELECT id,name,email,telegram_id FROM users WHERE id=?`, id).Scan(&u.ID, &u.Name, &u.Email, &u.TelegramID)
+	var rules string
+	err := s.db.QueryRow(`SELECT id,name,email,telegram_id,COALESCE(role,'member'),COALESCE(rules,'[]'),COALESCE(password_hash,'')
+		FROM users WHERE id=?`, id).Scan(&u.ID, &u.Name, &u.Email, &u.TelegramID, &u.Role, &rules, &u.PasswordHash)
+	json.Unmarshal([]byte(rules), &u.Rules)
+	return u, err
+}
+
+func (s *Store) UserByName(name string) (User, error) {
+	var u User
+	var rules string
+	err := s.db.QueryRow(`SELECT id,name,email,telegram_id,COALESCE(role,'member'),COALESCE(rules,'[]'),COALESCE(password_hash,'')
+		FROM users WHERE name=?`, name).Scan(&u.ID, &u.Name, &u.Email, &u.TelegramID, &u.Role, &rules, &u.PasswordHash)
+	json.Unmarshal([]byte(rules), &u.Rules)
 	return u, err
 }
 

@@ -2,6 +2,8 @@ package escalate
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"fmt"
 	"log"
 	"time"
@@ -11,6 +13,12 @@ import (
 	"github.com/nightowl-sh/nightowl/internal/store"
 )
 
+func newID(prefix string) string {
+	b := make([]byte, 8)
+	rand.Read(b)
+	return prefix + "_" + hex.EncodeToString(b)
+}
+
 // Dispatcher turns a step Target into a concrete delivery and logs
 // every attempt to notification_log.
 type Dispatcher struct {
@@ -19,7 +27,6 @@ type Dispatcher struct {
 }
 
 func (d Dispatcher) Dispatch(ctx context.Context, g alerts.Group, t store.Target, n notify.Notification) error {
-	var ch, to string
 	switch t.Kind {
 	case "schedule", "user":
 		uid := t.UserID
@@ -34,18 +41,59 @@ func (d Dispatcher) Dispatch(ctx context.Context, g alerts.Group, t store.Target
 			}
 			uid = string(u)
 		}
-		u, err := d.St.User(uid)
-		if err != nil {
-			return fmt.Errorf("user %s: %w", uid, err)
+		return d.notifyUser(ctx, g, uid, n)
+	case "team":
+		ids, err := d.St.TeamMembersByName(t.To)
+		if err != nil || len(ids) == 0 {
+			return fmt.Errorf("team %s: no members", t.To)
 		}
-		ch, to = "log", u.Name
-		if u.TelegramID != "" {
-			ch, to = "telegram", u.TelegramID
+		for _, uid := range ids {
+			if err := d.notifyUser(ctx, g, uid, n); err != nil {
+				log.Printf("team notify %s: %v", uid, err)
+			}
 		}
+		return nil
 	default:
-		ch, to = t.Kind, t.To
+		return d.send(ctx, g, n, t.Kind, t.To)
 	}
-	return d.send(ctx, g, n, ch, to)
+}
+
+// notifyUser honors personal notification rules: the first rule fires
+// now, delayed rules queue into pending_notifications for the worker.
+func (d Dispatcher) notifyUser(ctx context.Context, g alerts.Group, uid string, n notify.Notification) error {
+	u, err := d.St.User(uid)
+	if err != nil {
+		return fmt.Errorf("user %s: %w", uid, err)
+	}
+	if len(u.Rules) > 0 {
+		if err := d.send(ctx, g, n, u.Rules[0].Channel, ruleTarget(u, u.Rules[0])); err != nil {
+			return err
+		}
+		for _, r := range u.Rules[1:] {
+			if err := d.St.EnqueueNotify(store.PendingNotify{
+				ID: newID("pn"), GroupID: g.ID, Step: n.Step, UserID: u.ID,
+				Channel: r.Channel, Target: ruleTarget(u, r),
+				DueAt: time.Now().Add(time.Duration(r.DelaySeconds) * time.Second),
+			}); err != nil {
+				log.Printf("enqueue %s: %v", u.ID, err)
+			}
+		}
+		return nil
+	}
+	if u.TelegramID != "" {
+		return d.send(ctx, g, n, "telegram", u.TelegramID)
+	}
+	return d.send(ctx, g, n, "log", u.Name)
+}
+
+func ruleTarget(u store.User, r store.NotifyRule) string {
+	if r.To != "" {
+		return r.To
+	}
+	if r.Channel == "telegram" {
+		return u.TelegramID
+	}
+	return u.Name
 }
 
 func (d Dispatcher) send(ctx context.Context, g alerts.Group, n notify.Notification, ch, to string) error {
@@ -95,6 +143,7 @@ func (w *Worker) Run(ctx context.Context) {
 
 func (w *Worker) Tick(ctx context.Context) error {
 	now := w.Now()
+	w.drainPending(ctx, now)
 	groups, err := w.St.DueGroups(now)
 	if err != nil {
 		return err
@@ -144,6 +193,36 @@ func (w *Worker) Tick(ctx context.Context) error {
 		}
 	}
 	return nil
+}
+
+// drainPending sends personal-rule notifications whose delay elapsed.
+func (w *Worker) drainPending(ctx context.Context, now time.Time) {
+	pend, err := w.St.DueNotifications(now)
+	if err != nil {
+		log.Printf("pending notifications: %v", err)
+		return
+	}
+	for _, p := range pend {
+		g, err := w.St.Group(p.GroupID)
+		if err != nil || g.Status != "firing" {
+			w.St.CompleteNotification(p.ID, "cancelled")
+			continue
+		}
+		n := notify.Notification{
+			GroupID: g.ID, Title: g.Title, Service: g.Service,
+			Severity: g.Severity, Step: p.Step,
+			Body: fmt.Sprintf("%s — personal rule (alerts: %d)", g.Title, g.AlertCount),
+		}
+		ch, ok := w.D.Channels[p.Channel]
+		status, msg := "ok", ""
+		if !ok {
+			status, msg = "error", "unknown channel "+p.Channel
+		} else if err := ch.Send(ctx, n, p.Target); err != nil {
+			status, msg = "error", err.Error()
+		}
+		w.St.LogNotify(p.GroupID, p.Step, p.Channel, p.Target, status, msg)
+		w.St.CompleteNotification(p.ID, status)
+	}
 }
 
 func silencedByMatchers(labels map[string]string, silences []store.Silence, now time.Time) bool {

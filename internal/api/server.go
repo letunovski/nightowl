@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"time"
 
+	"golang.org/x/crypto/bcrypt"
+
 	"github.com/nightowl-sh/nightowl/internal/alerts"
 	"github.com/nightowl-sh/nightowl/internal/app"
 	"github.com/nightowl-sh/nightowl/internal/schedule"
@@ -30,30 +32,47 @@ func (s *Server) routes() {
 	m := s.Mux
 	m.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("ok")) })
 
-	m.HandleFunc("GET /api/v0/users", s.listUsers)
-	m.HandleFunc("POST /api/v0/users", s.putUser)
-	m.HandleFunc("GET /api/v0/schedules", s.listSchedules)
-	m.HandleFunc("POST /api/v0/schedules", s.putSchedule)
-	m.HandleFunc("GET /api/v0/schedules/{id}", s.getSchedule)
-	m.HandleFunc("GET /api/v0/schedules/{id}/who", s.scheduleWho)
-	m.HandleFunc("GET /api/v0/schedules/{id}/shifts", s.scheduleShifts)
-	m.HandleFunc("POST /api/v0/schedules/{id}/overrides", s.addOverride)
-	m.HandleFunc("GET /api/v0/policies", s.listPolicies)
-	m.HandleFunc("POST /api/v0/policies", s.putPolicy)
-	m.HandleFunc("GET /api/v0/groups", s.listGroups)
-	m.HandleFunc("GET /api/v0/groups/{id}", s.getGroup)
-	m.HandleFunc("POST /api/v0/groups/{id}/ack", s.ackGroup)
-	m.HandleFunc("POST /api/v0/groups/{id}/resolve", s.resolveGroup)
-	m.HandleFunc("POST /api/v0/groups/{id}/silence", s.silenceGroup)
-	m.HandleFunc("GET /api/v0/silences", s.listSilences)
-	m.HandleFunc("POST /api/v0/silences", s.putSilence)
-	m.HandleFunc("DELETE /api/v0/silences/{id}", s.deleteSilence)
-	m.HandleFunc("DELETE /api/v0/groups/{id}", s.deleteGroup)
-	m.HandleFunc("GET /api/v0/notifylog", s.notifyLog)
-	m.HandleFunc("GET /api/v0/oncall", s.oncallNow)
-	m.HandleFunc("GET /api/v0/stats", s.stats)
-	m.HandleFunc("POST /api/v0/alerts", s.ingestGeneric)
-	m.HandleFunc("POST /api/v0/integrations/alertmanager", s.ingestAlertmanager)
+	// public endpoints: login + per-integration token intake
+	m.HandleFunc("POST /api/v0/login", s.login)
+	m.HandleFunc("POST /api/v0/i/{token}", s.tokenIntake)
+
+	a := http.NewServeMux()
+	a.HandleFunc("GET /api/v0/me", s.me)
+	a.HandleFunc("POST /api/v0/logout", s.logout)
+	a.HandleFunc("GET /api/v0/users", s.listUsers)
+	a.HandleFunc("POST /api/v0/users", s.putUser)
+	a.HandleFunc("GET /api/v0/teams", s.listTeams)
+	a.HandleFunc("POST /api/v0/teams", s.putTeam)
+	a.HandleFunc("DELETE /api/v0/teams/{id}", s.deleteTeam)
+	a.HandleFunc("GET /api/v0/schedules", s.listSchedules)
+	a.HandleFunc("POST /api/v0/schedules", s.putSchedule)
+	a.HandleFunc("GET /api/v0/schedules/{id}", s.getSchedule)
+	a.HandleFunc("GET /api/v0/schedules/{id}/who", s.scheduleWho)
+	a.HandleFunc("GET /api/v0/schedules/{id}/shifts", s.scheduleShifts)
+	a.HandleFunc("POST /api/v0/schedules/{id}/overrides", s.addOverride)
+	a.HandleFunc("GET /api/v0/policies", s.listPolicies)
+	a.HandleFunc("POST /api/v0/policies", s.putPolicy)
+	a.HandleFunc("GET /api/v0/groups", s.listGroups)
+	a.HandleFunc("GET /api/v0/groups/{id}", s.getGroup)
+	a.HandleFunc("POST /api/v0/groups/{id}/ack", s.ackGroup)
+	a.HandleFunc("POST /api/v0/groups/{id}/resolve", s.resolveGroup)
+	a.HandleFunc("POST /api/v0/groups/{id}/silence", s.silenceGroup)
+	a.HandleFunc("GET /api/v0/silences", s.listSilences)
+	a.HandleFunc("POST /api/v0/silences", s.putSilence)
+	a.HandleFunc("DELETE /api/v0/silences/{id}", s.deleteSilence)
+	a.HandleFunc("DELETE /api/v0/groups/{id}", s.deleteGroup)
+	a.HandleFunc("GET /api/v0/integrations", s.listIntegrations)
+	a.HandleFunc("POST /api/v0/integrations", s.putIntegration)
+	a.HandleFunc("DELETE /api/v0/integrations/{id}", s.deleteIntegration)
+	a.HandleFunc("POST /api/v0/import/{src}", s.importConfig)
+	a.HandleFunc("GET /api/v0/notifylog", s.notifyLog)
+	a.HandleFunc("GET /api/v0/oncall", s.oncallNow)
+	a.HandleFunc("GET /api/v0/stats", s.stats)
+	a.HandleFunc("GET /api/v0/report", s.report)
+	a.HandleFunc("POST /api/v0/alerts", func(w http.ResponseWriter, r *http.Request) { s.ingestGeneric(w, r, "generic") })
+	a.HandleFunc("POST /api/v0/integrations/alertmanager", func(w http.ResponseWriter, r *http.Request) { s.ingestAlertmanager(w, r, "alertmanager") })
+
+	m.Handle("/", s.requireAuth(a))
 }
 
 // --- helpers ---
@@ -89,11 +108,15 @@ func (s *Server) listUsers(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) putUser(w http.ResponseWriter, r *http.Request) {
-	var u store.User
-	if err := s.decode(r, &u); err != nil {
+	var in struct {
+		store.User
+		Password string `json:"password"`
+	}
+	if err := s.decode(r, &in); err != nil {
 		writeErr(w, 400, err)
 		return
 	}
+	u := in.User
 	if u.ID == "" {
 		u.ID = s.id("usr")
 	}
@@ -101,10 +124,22 @@ func (s *Server) putUser(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, errors.New("name required"))
 		return
 	}
+	if u.Role == "" {
+		u.Role = "member"
+	}
+	if in.Password != "" {
+		hash, err := bcrypt.GenerateFromPassword([]byte(in.Password), bcrypt.DefaultCost)
+		if err != nil {
+			writeErr(w, 500, err)
+			return
+		}
+		u.PasswordHash = string(hash)
+	}
 	if err := s.St.PutUser(u); err != nil {
 		writeErr(w, 500, err)
 		return
 	}
+	u.PasswordHash = ""
 	writeJSON(w, u)
 }
 
@@ -346,6 +381,7 @@ func (s *Server) transition(w http.ResponseWriter, r *http.Request,
 		writeErr(w, 500, err)
 		return
 	}
+	s.St.CancelPending(g.ID)
 	writeJSON(w, g)
 }
 
@@ -481,13 +517,13 @@ func (s *Server) stats(w http.ResponseWriter, r *http.Request) {
 
 // --- intake ---
 
-func (s *Server) ingestGeneric(w http.ResponseWriter, r *http.Request) {
+func (s *Server) ingestGeneric(w http.ResponseWriter, r *http.Request, source string) {
 	var in alerts.Incoming
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
 		writeErr(w, 400, err)
 		return
 	}
-	in.Source = "generic"
+	in.Source = source
 	s.ingest(w, in)
 }
 
@@ -503,7 +539,7 @@ type amPayload struct {
 	} `json:"alerts"`
 }
 
-func (s *Server) ingestAlertmanager(w http.ResponseWriter, r *http.Request) {
+func (s *Server) ingestAlertmanager(w http.ResponseWriter, r *http.Request, source string) {
 	var p amPayload
 	if err := json.NewDecoder(r.Body).Decode(&p); err != nil {
 		writeErr(w, 400, err)
@@ -524,7 +560,7 @@ func (s *Server) ingestAlertmanager(w http.ResponseWriter, r *http.Request) {
 			Labels:      a.Labels,
 			Annotations: a.Annotations,
 			StartsAt:    a.StartsAt,
-			Source:      "alertmanager",
+			Source:      source,
 		}
 		g, err := app.Ingest(s.St, in, s.Now(), func() string { return s.id("grp") })
 		if err != nil {

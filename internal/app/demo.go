@@ -3,6 +3,8 @@ package app
 import (
 	"time"
 
+	"golang.org/x/crypto/bcrypt"
+
 	"github.com/nightowl-sh/nightowl/internal/alerts"
 	"github.com/nightowl-sh/nightowl/internal/schedule"
 	"github.com/nightowl-sh/nightowl/internal/store"
@@ -11,16 +13,27 @@ import (
 // SeedDemo loads a believable ops team so the UI has something to show:
 // two layered schedules, an escalation policy, and a few live alerts.
 func SeedDemo(st *store.Store) error {
+	hash, _ := bcrypt.GenerateFromPassword([]byte("nightowl"), bcrypt.DefaultCost)
 	users := []store.User{
-		{ID: "usr_alice", Name: "alice", Email: "alice@example.com"},
-		{ID: "usr_bob", Name: "bob", Email: "bob@example.com"},
-		{ID: "usr_carol", Name: "carol", Email: "carol@example.com"},
-		{ID: "usr_dana", Name: "dana", Email: "dana@example.com"},
+		{ID: "usr_admin", Name: "admin", Role: "admin", PasswordHash: string(hash)},
+		{ID: "usr_alice", Name: "alice", Email: "alice@example.com", Role: "member",
+			Rules: []store.NotifyRule{
+				{DelaySeconds: 0, Channel: "log"},
+				{DelaySeconds: 75, Channel: "ntfy", To: "nightowl-alice"},
+			}},
+		{ID: "usr_bob", Name: "bob", Email: "bob@example.com", Role: "member"},
+		{ID: "usr_carol", Name: "carol", Email: "carol@example.com", Role: "member"},
+		{ID: "usr_dana", Name: "dana", Email: "dana@example.com", Role: "member"},
 	}
 	for _, u := range users {
 		if err := st.PutUser(u); err != nil {
 			return err
 		}
+	}
+	if err := st.PutTeam(store.Team{
+		ID: "team_backend", Name: "backend", UserIDs: []string{"usr_alice", "usr_bob"},
+	}); err != nil {
+		return err
 	}
 
 	now := time.Now()

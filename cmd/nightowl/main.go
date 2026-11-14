@@ -6,6 +6,9 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"strings"
+
+	"golang.org/x/crypto/bcrypt"
 
 	"github.com/nightowl-sh/nightowl/internal/api"
 	"github.com/nightowl-sh/nightowl/internal/app"
@@ -19,6 +22,7 @@ func main() {
 	addr := flag.String("addr", ":8080", "listen address")
 	dbPath := flag.String("db", "nightowl.db", "sqlite path (:memory: for ephemeral)")
 	demo := flag.Bool("demo", false, "seed demo data (users, schedule, policy, live alerts)")
+	admin := flag.String("admin", "", "create/update admin user as name:password")
 	flag.Parse()
 
 	st, err := store.Open(*dbPath)
@@ -28,6 +32,20 @@ func main() {
 	defer st.Close()
 
 	logger := log.New(os.Stdout, "nightowl ", log.LstdFlags)
+
+	if *admin != "" {
+		name, pass, _ := strings.Cut(*admin, ":")
+		hash, _ := bcrypt.GenerateFromPassword([]byte(pass), bcrypt.DefaultCost)
+		if err := st.PutUser(store.User{
+			ID: "usr_" + name, Name: name, Role: "admin", PasswordHash: string(hash),
+		}); err != nil {
+			log.Fatalf("admin user: %v", err)
+		}
+		logger.Printf("admin user %q ready", name)
+	}
+	if !st.AuthEnabled() {
+		logger.Println("no passwords set — API is open. run with -admin name:pass to lock it")
+	}
 	channels := map[string]notify.Channel{
 		"log":      notify.Log{L: logger},
 		"webhook":  notify.Webhook{},
