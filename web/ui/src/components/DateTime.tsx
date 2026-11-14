@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useLang, t } from "../i18n";
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -12,19 +13,42 @@ export default function DateTime({ value, onChange }: { value: Date; onChange: (
   const WD = [0, 1, 2, 3, 4, 5, 6].map(i => t(`wd.${i}`));
   const MON = Array.from({ length: 12 }, (_, i) => t(`mon.${i}`));
   const [open, setOpen] = useState(false);
-  const [up, setUp] = useState(false);
+  const [pos, setPos] = useState<React.CSSProperties>({});
   const [view, setView] = useState(() => new Date(value.getFullYear(), value.getMonth(), 1));
   const ref = useRef<HTMLDivElement>(null);
+  const popRef = useRef<HTMLDivElement>(null);
+  const place = () => {
+    const r = ref.current?.getBoundingClientRect();
+    if (!r) return;
+    const below = window.innerHeight - r.bottom;
+    const openUp = below < 350 && r.top > below;
+    const pw = 264;
+    const left = r.left + pw + 8 > window.innerWidth
+      ? Math.max(8, r.right - pw) : Math.max(8, r.left);
+    setPos(openUp
+      ? { left, bottom: window.innerHeight - r.top + 5 }
+      : { left, top: r.bottom + 5 });
+  };
   useEffect(() => {
     if (!open) return;
     setView(new Date(value.getFullYear(), value.getMonth(), 1));
-    const r = ref.current!.getBoundingClientRect();
-    setUp(window.innerHeight - r.bottom < 340 && r.top > 340);
-    const off = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    place();
+    const off = (e: MouseEvent) => {
+      if (ref.current?.contains(e.target as Node) || popRef.current?.contains(e.target as Node)) return;
+      setOpen(false);
+    };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopImmediatePropagation(); setOpen(false); } };
+    const move = () => place();
     document.addEventListener("mousedown", off);
-    document.addEventListener("keydown", esc);
-    return () => { document.removeEventListener("mousedown", off); document.removeEventListener("keydown", esc); };
+    document.addEventListener("keydown", esc, true);
+    window.addEventListener("scroll", move, true);
+    window.addEventListener("resize", move);
+    return () => {
+      document.removeEventListener("mousedown", off);
+      document.removeEventListener("keydown", esc, true);
+      window.removeEventListener("scroll", move, true);
+      window.removeEventListener("resize", move);
+    };
   }, [open]);
 
   const pick = (day: number) => {
@@ -42,14 +66,14 @@ export default function DateTime({ value, onChange }: { value: Date; onChange: (
     a.getFullYear() === y && a.getMonth() === m && a.getDate() === d;
 
   return (
-    <div className={"vsel dt" + (open ? " open" : "") + (up ? " up" : "")} ref={ref}>
+    <div className={"vsel dt" + (open ? " open" : "")} ref={ref}>
       <button type="button" className="sel-btn mono" aria-haspopup="dialog" aria-expanded={open}
         onClick={() => setOpen(o => !o)}>{fmtDT(value)}
         <svg className="sel-car" viewBox="0 0 10 6" width="10" height="6" aria-hidden="true">
           <path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" /></svg>
       </button>
-      {open && (
-        <div className="sel-pop dt-pop" role="dialog">
+      {open && createPortal(
+        <div className="sel-pop dt-pop" role="dialog" ref={popRef} style={pos}>
           <div className="dt-nav">
             <button type="button" className="btn xs ghost" onClick={() => setView(v => new Date(v.getFullYear(), v.getMonth() - 1, 1))}>‹</button>
             <b>{MON[view.getMonth()]} {view.getFullYear()}</b>
@@ -67,8 +91,8 @@ export default function DateTime({ value, onChange }: { value: Date; onChange: (
           <div className="dt-time">
             <TimeIn value={value} onChange={onChange} />
           </div>
-        </div>
-      )}
+        </div>,
+        document.body)}
     </div>
   );
 }
