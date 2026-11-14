@@ -1,0 +1,21 @@
+services:
+  nightowl:
+    build: .
+    ports:
+      - "8080:8080"
+    environment:
+      DATABASE_URL: postgres://nightowl:nightowl@db:5432/nightowl?sslmode=disable
+    depends_on:
+      - db
+
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: nightowl
+      POSTGRES_PASSWORD: nightowl
+      POSTGRES_DB: nightowl
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+volumes:
+  pgdata:

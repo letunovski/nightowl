@@ -1,0 +1,5 @@
+/nightowl
+/nightowl.exe
+/dist
+.env
+*.db
