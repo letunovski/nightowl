@@ -5,6 +5,7 @@ import { fmtT, fmtHM, userColor, uname, days } from "../util";
 import { toast } from "../components/Toasts";
 import Select from "../components/Select";
 import Modal from "../components/Modal";
+import DateTime from "../components/DateTime";
 import { useLang, t } from "../i18n";
 import { useNavigate } from "react-router-dom";
 
@@ -107,17 +108,15 @@ function WeekCal({ s, from, to, monday, ovrUsers }: { s: Schedule; from: string;
   );
 }
 
-const toLoc = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-
 function OvrModal({ sid, sname, users, day, done }: {
   sid: string; sname: string; users: User[]; day?: Date; done: () => void;
 }) {
   const d0 = day || new Date();
   const [u, setU] = useState(users[0]?.id || "");
-  const [st, setSt] = useState(toLoc(new Date(d0.getFullYear(), d0.getMonth(), d0.getDate())));
-  const [en, setEn] = useState(toLoc(new Date(d0.getFullYear(), d0.getMonth(), d0.getDate() + 1)));
+  const [st, setSt] = useState(new Date(d0.getFullYear(), d0.getMonth(), d0.getDate()));
+  const [en, setEn] = useState(new Date(d0.getFullYear(), d0.getMonth(), d0.getDate() + 1));
   const save = async () => {
-    await post(`/schedules/${sid}/overrides`, { user: u, start: new Date(st).toISOString(), end: new Date(en).toISOString() });
+    await post(`/schedules/${sid}/overrides`, { user: u, start: st.toISOString(), end: en.toISOString() });
     toast("override added"); done();
   };
   return (
@@ -126,14 +125,14 @@ function OvrModal({ sid, sname, users, day, done }: {
         <Select value={u} onChange={setU} options={users.map(x => ({ value: x.id, label: x.name }))} xs={false} /></label>
       <div className="frow" style={{ gap: 10 }}>
         <label className="f" style={{ flex: 1 }}>{t("oc.ovrFrom")}
-          <input className="in" type="datetime-local" value={st} onChange={e => setSt(e.target.value)} /></label>
+          <DateTime value={st} onChange={setSt} /></label>
         <label className="f" style={{ flex: 1 }}>{t("oc.ovrTo")}
-          <input className="in" type="datetime-local" value={en} onChange={e => setEn(e.target.value)} /></label>
+          <DateTime value={en} onChange={setEn} /></label>
       </div>
       <div className="muted" style={{ fontSize: 11.5 }}>{t("oc.ovrHint")}</div>
       <div className="m-foot">
         <button className="btn xs" onClick={done}>{t("a.cancel")}</button>
-        <button className="btn xs accent" disabled={!u || !st || !en || new Date(en) <= new Date(st)} onClick={save}>{t("oc.ovrAdd")}</button>
+        <button className="btn xs accent" disabled={!u || en <= st} onClick={save}>{t("oc.ovrAdd")}</button>
       </div>
     </Modal>
   );

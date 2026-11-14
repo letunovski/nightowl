@@ -87,7 +87,7 @@ export default function Queue() {
         <div className="qmeta">
           <span className="muted">mtta <b className="mono">{fmtSecs(stats.data?.mtta_seconds)}</b></span>
           <span className="muted">mttr <b className="mono">{fmtSecs(stats.data?.mttr_seconds)}</b></span>
-          <input className="in qin" type="search" placeholder={t("q.filter")} value={q} onChange={e => setQ(e.target.value)} aria-label="Filter alerts" />
+          <input className="in qin" type="text" placeholder={t("q.filter")} value={q} onChange={e => setQ(e.target.value)} aria-label="Filter alerts" />
         </div>
       </div>
       {!list.length ? <div className="empty">{t("q.clear")}</div> : (

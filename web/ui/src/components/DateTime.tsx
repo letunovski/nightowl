@@ -1,0 +1,95 @@
+import { useEffect, useRef, useState } from "react";
+
+const WD = ["mo", "tu", "we", "th", "fr", "sa", "su"];
+const MON = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+const pad = (n: number) => String(n).padStart(2, "0");
+
+export function fmtDT(d: Date) {
+  return `${WD[(d.getDay() + 6) % 7]} ${d.getDate()} ${MON[d.getMonth()]} · ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+export default function DateTime({ value, onChange }: { value: Date; onChange: (d: Date) => void }) {
+  const [open, setOpen] = useState(false);
+  const [up, setUp] = useState(false);
+  const [view, setView] = useState(() => new Date(value.getFullYear(), value.getMonth(), 1));
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    setView(new Date(value.getFullYear(), value.getMonth(), 1));
+    const r = ref.current!.getBoundingClientRect();
+    setUp(window.innerHeight - r.bottom < 340 && r.top > 340);
+    const off = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("mousedown", off);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("mousedown", off); document.removeEventListener("keydown", esc); };
+  }, [open]);
+
+  const pick = (day: number) => {
+    const n = new Date(value);
+    n.setFullYear(view.getFullYear(), view.getMonth(), day);
+    onChange(n);
+  };
+  const first = (view.getDay() + 6) % 7;
+  const nDays = new Date(view.getFullYear(), view.getMonth() + 1, 0).getDate();
+  const cells: (number | null)[] = [...Array(first).fill(null),
+    ...Array.from({ length: nDays }, (_, i) => i + 1)];
+  while (cells.length % 7) cells.push(null);
+  const today = new Date();
+  const same = (a: Date, y: number, m: number, d: number) =>
+    a.getFullYear() === y && a.getMonth() === m && a.getDate() === d;
+
+  return (
+    <div className={"vsel dt" + (open ? " open" : "") + (up ? " up" : "")} ref={ref}>
+      <button type="button" className="sel-btn mono" aria-haspopup="dialog" aria-expanded={open}
+        onClick={() => setOpen(o => !o)}>{fmtDT(value)}
+        <svg className="sel-car" viewBox="0 0 10 6" width="10" height="6" aria-hidden="true">
+          <path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" /></svg>
+      </button>
+      {open && (
+        <div className="sel-pop dt-pop" role="dialog">
+          <div className="dt-nav">
+            <button type="button" className="btn xs ghost" onClick={() => setView(v => new Date(v.getFullYear(), v.getMonth() - 1, 1))}>‹</button>
+            <b>{MON[view.getMonth()]} {view.getFullYear()}</b>
+            <button type="button" className="btn xs ghost" onClick={() => setView(v => new Date(v.getFullYear(), v.getMonth() + 1, 1))}>›</button>
+          </div>
+          <div className="dt-grid">
+            {WD.map(d => <span key={d} className="dt-wd">{d}</span>)}
+            {cells.map((d, i) => d === null ? <span key={i} /> : (
+              <button type="button" key={i}
+                className={"dt-d" + (same(value, view.getFullYear(), view.getMonth(), d) ? " cur" : "") +
+                  (same(today, view.getFullYear(), view.getMonth(), d) ? " today" : "")}
+                onClick={() => pick(d)}>{d}</button>
+            ))}
+          </div>
+          <div className="dt-time">
+            <TimeIn value={value} onChange={onChange} />
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function TimeIn({ value, onChange }: { value: Date; onChange: (d: Date) => void }) {
+  const [txt, setTxt] = useState(`${pad(value.getHours())}:${pad(value.getMinutes())}`);
+  useEffect(() => setTxt(`${pad(value.getHours())}:${pad(value.getMinutes())}`), [value]);
+  const commit = () => {
+    const m = txt.trim().match(/^(\d{1,2})[:.]?(\d{0,2})$/);
+    if (!m) { setTxt(`${pad(value.getHours())}:${pad(value.getMinutes())}`); return; }
+    const h = Math.min(23, +m[1]), mi = Math.min(59, +(m[2] || "0"));
+    const n = new Date(value); n.setHours(h, mi, 0, 0); onChange(n);
+  };
+  return (
+    <div className="dt-twrap">
+      <button type="button" onClick={() => { const n = new Date(value); n.setHours((n.getHours() + 23) % 24); onChange(n); }}>−</button>
+      <input className="mono" value={txt} inputMode="numeric"
+        onChange={e => setTxt(e.target.value)} onBlur={commit}
+        onKeyDown={e => { if (e.key === "Enter") commit(); }} />
+      <button type="button" onClick={() => { const n = new Date(value); n.setHours((n.getHours() + 1) % 24); onChange(n); }}>+</button>
+      <span className="dt-quick">
+        {[0, 9, 17, 23].map(h => <button type="button" key={h} onClick={() => { const n = new Date(value); n.setHours(h, 0, 0, 0); onChange(n); }}>{pad(h)}:00</button>)}
+      </span>
+    </div>
+  );
+}

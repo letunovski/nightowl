@@ -5,6 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "../components/Toasts";
 import { days, minToHM, uname } from "../util";
 import Select from "../components/Select";
+import DateTime from "../components/DateTime";
 
 const H = 3600e9;
 const UNITS = [["h", H], ["d", 24 * H], ["w", 168 * H]] as const;
@@ -52,8 +53,8 @@ export default function ScheduleEdit() {
             <Select value={o.user} placeholder="user…"
               onChange={v => setSpec(s => ({ ...s, overrides: s.overrides.map((x, j) => j === i ? { ...x, user: v } : x) }))}
               options={(users.data || []).map(u => ({ value: u.id, label: u.name }))} />
-            <input className="in xs" type="datetime-local" value={(o.start || "").slice(0, 16)} onChange={e => setSpec(s => ({ ...s, overrides: s.overrides.map((x, j) => j === i ? { ...x, start: new Date(e.target.value).toISOString() } : x) }))} />
-            <input className="in xs" type="datetime-local" value={(o.end || "").slice(0, 16)} onChange={e => setSpec(s => ({ ...s, overrides: s.overrides.map((x, j) => j === i ? { ...x, end: new Date(e.target.value).toISOString() } : x) }))} />
+            <DateTime value={o.start ? new Date(o.start) : new Date()} onChange={d => setSpec(s => ({ ...s, overrides: s.overrides.map((x, j) => j === i ? { ...x, start: d.toISOString() } : x) }))} />
+            <DateTime value={o.end ? new Date(o.end) : new Date()} onChange={d => setSpec(s => ({ ...s, overrides: s.overrides.map((x, j) => j === i ? { ...x, end: d.toISOString() } : x) }))} />
             <button className="btn xs danger" onClick={() => setSpec(s => ({ ...s, overrides: s.overrides.filter((_, j) => j !== i) }))}>✕</button>
           </div>))}
       </div>}
@@ -80,8 +81,8 @@ function LayerEd({ l, users, upd, rm }: { l: Layer; users: User[]; upd: (p: Part
             <Select value={unit} onChange={v => upd({ period: val * (UNITS.find(u => u[0] === v)![1] as number) })}
               options={UNITS.map(u => ({ value: u[0], label: u[0] }))} /></span></label>
         <label className="f">anchor (rotation starts)
-          <input className="in xs" type="datetime-local" value={(l.anchor || "").slice(0, 16)}
-            onChange={e => upd({ anchor: new Date(e.target.value).toISOString() })} /></label>
+          <DateTime value={l.anchor ? new Date(l.anchor) : new Date()}
+            onChange={d => upd({ anchor: d.toISOString() })} /></label>
       </div>
       <div className="frow"><span className="f">rotation order</span>
         {l.users.map((u, j) => (
