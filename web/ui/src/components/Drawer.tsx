@@ -3,6 +3,7 @@ import { useState } from "react";
 import { get, post, del, GroupDetail, Group, Policy, Schedule, Incident } from "../api";
 import { fmtT, age, until, isZero, userColor, uname } from "../util";
 import { toast } from "./Toasts";
+import Select from "./Select";
 
 const kv = (k: string, v: React.ReactNode) =>
   <div className="kv" key={k}><span>{k}</span><span className="mono">{v}</span></div>;
@@ -43,6 +44,8 @@ export default function Drawer({ id, policies, schedules, close }: {
   const inc = useQuery({ queryKey: ["incidents"], queryFn: () => get<Incident[]>("/incidents"), refetchInterval: 10000 });
   const refresh = () => qc.invalidateQueries();
   const { w, grab, dbl } = useDrawerWidth();
+  const [newInc, setNewInc] = useState(false);
+  const [newTitle, setNewTitle] = useState("");
   const grip = (
     <div className="dw-grab" role="separator" aria-orientation="vertical" aria-label="resize drawer"
       onMouseDown={grab} onDoubleClick={dbl} title="drag to resize · double-click to toggle" />
@@ -91,27 +94,42 @@ export default function Drawer({ id, policies, schedules, close }: {
         <div className="dw-actions">
           {g.status === "firing" && <button className="btn xs" onClick={() => act("ack")}>ack</button>}
           {g.status !== "resolved" && <>
-            <select className="in xs" defaultValue="" onChange={e => { if (e.target.value) post(`/groups/${id}/silence`, { minutes: +e.target.value }).then(refresh); e.target.value = ""; }}>
-              <option value="">silence…</option><option value="30">30m</option><option value="60">1h</option>
-              <option value="120">2h</option><option value="480">8h</option><option value="1440">24h</option>
-            </select>
+            <Select value="" placeholder="silence…"
+              onChange={v => { if (v) post(`/groups/${id}/silence`, { minutes: +v }).then(refresh); }}
+              options={[{ value: "30", label: "30m" }, { value: "60", label: "1h" }, { value: "120", label: "2h" },
+                { value: "480", label: "8h" }, { value: "1440", label: "24h" }]} />
             <button className="btn xs accent" onClick={() => act("resolve")}>resolve</button>
           </>}
           {g.status === "resolved" && <button className="btn xs danger" onClick={() => act("delete")}>delete group</button>}
           {g.incident_id ? <a className="btn xs ghost" href={"/incidents/" + g.incident_id}>→ incident</a>
-            : <select className="in xs" defaultValue="" onChange={async e => {
-                if (!e.target.value) return;
-                if (e.target.value === "new") {
-                  const t = prompt("incident title", g.title);
-                  if (!t) { e.target.value = ""; return; }
-                  const ni = await post<Incident>("/incidents", { title: t });
-                  await post(`/incidents/${ni.id}/alerts`, { group_id: id });
-                } else await post(`/incidents/${e.target.value}/alerts`, { group_id: id });
-                e.target.value = ""; toast("linked to incident"); refresh();
-              }}><option value="">→ incident…</option>
-                <option value="new">declare new…</option>
-                {(inc.data || []).filter(i => i.status !== "resolved").map(i => <option key={i.id} value={i.id}>{i.title.slice(0, 34)}</option>)}</select>}
+            : <Select value="" placeholder="→ incident…" onChange={async v => {
+                if (!v) return;
+                if (v === "__new") { setNewTitle(g.title); setNewInc(true); return; }
+                await post(`/incidents/${v}/alerts`, { group_id: id });
+                toast("linked to incident"); refresh();
+              }} options={[{ value: "__new", label: "+ declare new incident…" },
+                ...(inc.data || []).filter(i => i.status !== "resolved")
+                  .map(i => ({ value: i.id, label: i.title.slice(0, 34) }))]} />}
         </div>
+        {newInc && (
+          <div className="dw-newinc">
+            <input className="in xs" value={newTitle} autoFocus placeholder="incident title"
+              onChange={e => setNewTitle(e.target.value)}
+              onKeyDown={async e => {
+                if (e.key === "Escape") setNewInc(false);
+                if (e.key === "Enter") {
+                  const ni = await post<Incident>("/incidents", { title: newTitle || g.title });
+                  await post(`/incidents/${ni.id}/alerts`, { group_id: id });
+                  setNewInc(false); toast("linked to incident"); refresh();
+                }
+              }} />
+            <button className="btn xs accent" onClick={async () => {
+              const ni = await post<Incident>("/incidents", { title: newTitle || g.title });
+              await post(`/incidents/${ni.id}/alerts`, { group_id: id });
+              setNewInc(false); toast("linked to incident"); refresh();
+            }}>create + link</button>
+            <button className="btn xs ghost" onClick={() => setNewInc(false)}>✕</button>
+          </div>)}
         <div className="dw-sec"><h4>escalation — {pol ? pol.name : "none"}</h4><Stepper g={g} pol={pol} schedules={schedules} /></div>
         <div className="dw-sec"><h4>detail</h4>
           {kv("id", g.id)}{kv("fingerprint", g.fingerprint.slice(0, 24))}

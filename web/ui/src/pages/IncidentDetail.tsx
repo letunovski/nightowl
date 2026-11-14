@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { fmtT, age, fmtHM } from "../util";
 import { STATUS } from "./Incidents";
 import { toast } from "../components/Toasts";
+import Select from "../components/Select";
 
 const FLOW = ["investigating", "identified", "mitigating", "monitoring", "resolved"];
 
@@ -14,7 +15,6 @@ export default function IncidentDetail() {
   const d = useQuery({ queryKey: ["incident", id], queryFn: () => get<T>(`/incidents/${id}`), refetchInterval: 3000 });
   const groups = useList<{ id: string; title: string; status: string; service: string; severity: string; last_alert_at: string }[]>("groups", "/groups", 5000);
   const [upd, setUpd] = useState("");
-  const [pick, setPick] = useState("");
   if (!d.data) return <div className="spin">loading…</div>;
   const inc = d.data.incident;
   const linked = new Set(d.data.groups.map(g => g.id));
@@ -40,12 +40,11 @@ export default function IncidentDetail() {
       </div>
       <div className="grid2">
         <div className="panel"><h3>linked alerts ({d.data.groups.length})
-          <select className="in xs" value={pick} onChange={async e => {
-            if (!e.target.value) return;
-            await post(`/incidents/${id}/alerts`, { group_id: e.target.value });
-            toast("alert linked"); setPick(""); refresh();
-          }}><option value="">+ link alert…</option>
-            {candidates.map(g => <option key={g.id} value={g.id}>{g.title.slice(0, 40)} · {g.service}</option>)}</select></h3>
+          <Select value="" placeholder="+ link alert…" onChange={async v => {
+            if (!v) return;
+            await post(`/incidents/${id}/alerts`, { group_id: v });
+            toast("alert linked"); refresh();
+          }} options={candidates.map(g => ({ value: g.id, label: `${g.title.slice(0, 40)} · ${g.service}` }))} /></h3>
           <div className="tblwrap" style={{ border: 0, borderRadius: 0 }}>
             <table><tbody>
               {d.data.groups.map(g => (

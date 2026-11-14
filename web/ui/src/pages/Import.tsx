@@ -2,6 +2,7 @@ import { useState } from "react";
 import { post } from "../api";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "../components/Toasts";
+import Select from "../components/Select";
 
 type Preview = { users: string[]; teams: string[]; schedules: { name: string; period_hours: number }[]; policies: { name: string; steps: number }[]; notes: string[] };
 type Applied = { created: Record<string, number>; errors?: string[] };
@@ -26,8 +27,8 @@ export default function Import() {
   return (
     <>
       <div className="tb"><b>migrate in</b>
-        <select className="in xs" value={src} onChange={e => { setSrc(e.target.value as "oncall"); setPrev(null); }}>
-          <option value="oncall">Grafana OnCall</option><option value="opsgenie">Opsgenie</option></select>
+        <Select value={src} onChange={v => { setSrc(v as "oncall"); setPrev(null); }}
+          options={[{ value: "oncall", label: "Grafana OnCall" }, { value: "opsgenie", label: "Opsgenie" }]} />
         <span className="muted">paste the exported JSON → dry-run → apply</span></div>
       <textarea className="in mono" style={{ width: "100%", minHeight: 160, fontSize: 11.5 }}
         placeholder={src === "oncall" ? `{"schedules":[…],"escalation_chains":[…],"users":[…]}` : `{"users":[…],"schedules":[…],"escalations":[…]}`}

@@ -3,6 +3,7 @@ import { Silence, useList, post, del } from "../api";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "../components/Toasts";
 import { fmtT } from "../util";
+import Select from "../components/Select";
 
 export default function Silences() {
   const sil = useList<Silence[]>("silences", "/silences");
@@ -39,8 +40,8 @@ export default function Silences() {
           value={Object.entries(m).map(([k, v]) => `${k}=${v}`).join(",")}
           onChange={e => setM(Object.fromEntries(e.target.value.split(",").filter(Boolean).map(p => { const [k, ...r] = p.split("="); return [k.trim(), r.join("=").trim()]; })))} />
         <input className="in xs" placeholder="comment" value={comment} onChange={e => setComment(e.target.value)} />
-        <select className="in xs" value={mins} onChange={e => setMins(+e.target.value)}>
-          {[30, 60, 120, 480, 1440].map(x => <option key={x} value={x}>{x >= 60 ? x / 60 + "h" : x + "m"}</option>)}</select>
+        <Select value={String(mins)} onChange={v => setMins(+v)}
+          options={[30, 60, 120, 480, 1440].map(x => ({ value: String(x), label: x >= 60 ? x / 60 + "h" : x + "m" }))} />
         <button className="btn xs accent">create</button>
       </form>
     </>

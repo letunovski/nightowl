@@ -3,6 +3,7 @@ import { User, NotifyRule, useList, post, del } from "../api";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "../components/Toasts";
 import { fmtSecs } from "../util";
+import Select from "../components/Select";
 
 const CH = ["log", "webhook", "ntfy", "telegram"];
 
@@ -47,8 +48,8 @@ function UserForm({ u, onSave, onCancel }: { u: User | null; onSave: (u: User & 
       <h4>{u ? "edit " + u.name : "new user"}</h4>
       <div className="frow">
         <label className="f">name<input className="in xs" value={f.name} onChange={e => setF({ ...f, name: e.target.value })} /></label>
-        <label className="f">role<select className="in xs" value={f.role || "user"} onChange={e => setF({ ...f, role: e.target.value })}>
-          <option>user</option><option>admin</option></select></label>
+        <label className="f">role<Select value={f.role || "user"} onChange={v => setF({ ...f, role: v })}
+          options={[{ value: "user", label: "user" }, { value: "admin", label: "admin" }]} /></label>
         <label className="f">password<input className="in xs" type="password" placeholder={u ? "(keep)" : ""} value={f.password || ""} onChange={e => setF({ ...f, password: e.target.value })} /></label>
         <label className="f">email<input className="in xs" value={f.email || ""} onChange={e => setF({ ...f, email: e.target.value })} /></label>
         <label className="f">telegram id<input className="in xs" style={{ width: 90 }} value={f.telegram_id || ""} onChange={e => setF({ ...f, telegram_id: e.target.value })} /></label>
@@ -58,8 +59,8 @@ function UserForm({ u, onSave, onCancel }: { u: User | null; onSave: (u: User & 
           <span className="uchip" key={i}>
             +<input className="in xs" type="number" min="0" style={{ width: 56 }} value={r.delay_seconds}
               onChange={e => setF({ ...f, rules: f.rules.map((x, j) => j === i ? { ...x, delay_seconds: +e.target.value } : x) })} />s
-            <select className="in xs" value={r.channel} onChange={e => setF({ ...f, rules: f.rules.map((x, j) => j === i ? { ...x, channel: e.target.value } : x) })}>
-              {CH.map(c => <option key={c}>{c}</option>)}</select>
+            <Select value={r.channel} onChange={v => setF({ ...f, rules: f.rules.map((x, j) => j === i ? { ...x, channel: v } : x) })}
+              options={CH.map(c => ({ value: c, label: c }))} />
             {r.channel !== "log" && <input className="in xs" style={{ width: 160 }} placeholder="target" value={r.to || ""}
               onChange={e => setF({ ...f, rules: f.rules.map((x, j) => j === i ? { ...x, to: e.target.value } : x) })} />}
             <button onClick={() => setF({ ...f, rules: f.rules.filter((_, j) => j !== i) })}>✕</button>

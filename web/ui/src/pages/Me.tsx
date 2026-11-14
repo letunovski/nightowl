@@ -3,6 +3,7 @@ import { get, post, User, Schedule, Shift, useList } from "../api";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { fmtT, fmtHM, days } from "../util";
 import { toast } from "../components/Toasts";
+import Select from "../components/Select";
 
 export default function Me() {
   const me = useQuery({ queryKey: ["me"], queryFn: () => get<{ user: User }>("/me") });
@@ -50,8 +51,8 @@ export default function Me() {
             <div className="frow" key={i}>
               <span className="uchip">+<input className="in xs" type="number" style={{ width: 56 }} value={r.delay_seconds}
                 onChange={e => setRules(rl.map((x, j) => j === i ? { ...x, delay_seconds: +e.target.value } : x))} />s
-                <select className="in xs" value={r.channel} onChange={e => setRules(rl.map((x, j) => j === i ? { ...x, channel: e.target.value } : x))}>
-                  {["log", "ntfy", "telegram", "webhook"].map(c => <option key={c}>{c}</option>)}</select>
+                <Select value={r.channel} onChange={v => setRules(rl.map((x, j) => j === i ? { ...x, channel: v } : x))}
+                  options={["log", "ntfy", "telegram", "webhook"].map(c => ({ value: c, label: c }))} />
                 {r.channel !== "log" && <input className="in xs" style={{ width: 150 }} placeholder="target" value={r.to || ""}
                   onChange={e => setRules(rl.map((x, j) => j === i ? { ...x, to: e.target.value } : x))} />}
                 <button onClick={() => setRules(rl.filter((_, j) => j !== i))}>✕</button></span>

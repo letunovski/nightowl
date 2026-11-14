@@ -3,6 +3,7 @@ import { Oncall, Schedule, Shift, User, useList, get, post } from "../api";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { fmtT, fmtHM, userColor, uname, days } from "../util";
 import { toast } from "../components/Toasts";
+import Select from "../components/Select";
 
 const DAY = 86400e3;
 
@@ -101,7 +102,7 @@ function OvrForm({ sid, users, spec, done }: { sid: string; users: User[]; spec?
       await post(`/schedules/${sid}/overrides`, { spec, user: u, start: new Date(st).toISOString(), end: new Date(en).toISOString() });
       toast("override added"); done();
     }}>
-      <select className="in xs" value={u} onChange={e => setU(e.target.value)}>{users.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
+      <Select value={u} onChange={setU} options={users.map(x => ({ value: x.id, label: x.name }))} />
       <input className="in xs" type="datetime-local" required value={st} onChange={e => setSt(e.target.value)} />
       <input className="in xs" type="datetime-local" required value={en} onChange={e => setEn(e.target.value)} />
       <button className="btn xs accent">add</button>

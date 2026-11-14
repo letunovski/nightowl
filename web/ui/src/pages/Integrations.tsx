@@ -3,6 +3,7 @@ import { Integration, useList, post, del } from "../api";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "../components/Toasts";
 import { fmtT } from "../util";
+import Select from "../components/Select";
 
 const KINDS = [["generic", "generic JSON"], ["alertmanager", "Alertmanager webhook"]];
 
@@ -49,7 +50,7 @@ route:
       }}>
         <b>new integration</b>
         <input className="in xs" placeholder="name" required value={name} onChange={e => setName(e.target.value)} />
-        <select className="in xs" value={kind} onChange={e => setKind(e.target.value)}>{KINDS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+        <Select value={kind} onChange={setKind} options={KINDS.map(([k, l]) => ({ value: k, label: l }))} />
         <button className="btn xs accent">create</button>
       </form>
       <div className="muted" style={{ fontSize: 11, marginTop: 10 }}>

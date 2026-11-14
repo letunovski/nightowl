@@ -3,6 +3,7 @@ import { useParams, useNavigate } from "react-router-dom";
 import { get, post, del, Policy, Step, Target, Schedule, User, Team, useList } from "../api";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "../components/Toasts";
+import Select from "../components/Select";
 
 const KINDS = ["schedule", "user", "team", "webhook", "ntfy", "telegram", "log"];
 
@@ -53,14 +54,17 @@ export default function PolicyEdit() {
           </div>
           {s.targets.map((t, j) => (
             <div className="tgt" key={j}>
-              <select className="in xs" value={t.kind} onChange={e => updTgt(i, j, { kind: e.target.value, schedule_id: undefined, user_id: undefined, to: undefined })}>
-                {KINDS.map(k => <option key={k}>{k}</option>)}</select>
-              {t.kind === "schedule" && <select className="in xs" value={t.schedule_id || ""} onChange={e => updTgt(i, j, { schedule_id: e.target.value })}>
-                <option value="">schedule…</option>{(schedules.data || []).map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select>}
-              {t.kind === "user" && <select className="in xs" value={t.user_id || ""} onChange={e => updTgt(i, j, { user_id: e.target.value })}>
-                <option value="">user…</option>{(users.data || []).map(u => <option key={u.id} value={u.id}>{u.name}</option>)}</select>}
-              {t.kind === "team" && <select className="in xs" value={t.to || ""} onChange={e => updTgt(i, j, { to: e.target.value })}>
-                <option value="">team…</option>{(teams.data || []).map(tm => <option key={tm.id} value={tm.id}>{tm.name}</option>)}</select>}
+              <Select value={t.kind} onChange={v => updTgt(i, j, { kind: v, schedule_id: undefined, user_id: undefined, to: undefined })}
+                options={KINDS.map(k => ({ value: k, label: k }))} />
+              {t.kind === "schedule" && <Select value={t.schedule_id || ""} placeholder="schedule…"
+                onChange={v => updTgt(i, j, { schedule_id: v })}
+                options={(schedules.data || []).map(x => ({ value: x.id, label: x.name }))} />}
+              {t.kind === "user" && <Select value={t.user_id || ""} placeholder="user…"
+                onChange={v => updTgt(i, j, { user_id: v })}
+                options={(users.data || []).map(u => ({ value: u.id, label: u.name }))} />}
+              {t.kind === "team" && <Select value={t.to || ""} placeholder="team…"
+                onChange={v => updTgt(i, j, { to: v })}
+                options={(teams.data || []).map(tm => ({ value: tm.id, label: tm.name }))} />}
               {(t.kind === "webhook" || t.kind === "ntfy" || t.kind === "telegram") &&
                 <input className="in xs" style={{ width: 260 }} placeholder={t.kind === "webhook" ? "https://…" : t.kind === "ntfy" ? "ntfy.sh/topic or topic" : "chat_id"}
                   value={t.to || ""} onChange={e => updTgt(i, j, { to: e.target.value })} />}

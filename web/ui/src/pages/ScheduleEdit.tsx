@@ -4,6 +4,7 @@ import { get, post, del, Schedule, Spec, Layer,  User, useList } from "../api";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "../components/Toasts";
 import { days, minToHM, uname } from "../util";
+import Select from "../components/Select";
 
 const H = 3600e9;
 const UNITS = [["h", H], ["d", 24 * H], ["w", 168 * H]] as const;
@@ -48,9 +49,9 @@ export default function ScheduleEdit() {
       {!!(spec.overrides || []).length && <div className="editor-card"><h4>overrides</h4>
         {spec.overrides.map((o, i) => (
           <div className="frow" key={i}>
-            <select className="in xs" value={o.user} onChange={e => setSpec(s => ({ ...s, overrides: s.overrides.map((x, j) => j === i ? { ...x, user: e.target.value } : x) }))}>
-              <option value="">user…</option>{(users.data || []).map(u => <option key={u.id} value={u.id}>{u.name}</option>)}
-            </select>
+            <Select value={o.user} placeholder="user…"
+              onChange={v => setSpec(s => ({ ...s, overrides: s.overrides.map((x, j) => j === i ? { ...x, user: v } : x) }))}
+              options={(users.data || []).map(u => ({ value: u.id, label: u.name }))} />
             <input className="in xs" type="datetime-local" value={(o.start || "").slice(0, 16)} onChange={e => setSpec(s => ({ ...s, overrides: s.overrides.map((x, j) => j === i ? { ...x, start: new Date(e.target.value).toISOString() } : x) }))} />
             <input className="in xs" type="datetime-local" value={(o.end || "").slice(0, 16)} onChange={e => setSpec(s => ({ ...s, overrides: s.overrides.map((x, j) => j === i ? { ...x, end: new Date(e.target.value).toISOString() } : x) }))} />
             <button className="btn xs danger" onClick={() => setSpec(s => ({ ...s, overrides: s.overrides.filter((_, j) => j !== i) }))}>✕</button>
@@ -62,7 +63,6 @@ export default function ScheduleEdit() {
 }
 
 function LayerEd({ l, users, upd, rm }: { l: Layer; users: User[]; upd: (p: Partial<Layer>) => void; rm: () => void }) {
-  const [pick, setPick] = useState("");
   const period = l.period / H;
   const unit = period % 168 === 0 ? "w" : period % 24 === 0 ? "d" : "h";
   const val = unit === "w" ? period / 168 : unit === "d" ? period / 24 : period;
@@ -77,8 +77,8 @@ function LayerEd({ l, users, upd, rm }: { l: Layer; users: User[]; upd: (p: Part
         <label className="f">period
           <span className="frow"><input className="in xs" type="number" min="1" style={{ width: 64 }} value={val}
             onChange={e => upd({ period: Math.max(1, +e.target.value) * (UNITS.find(u => u[0] === unit)![1] as number) })} />
-            <select className="in xs" value={unit} onChange={e => upd({ period: val * (UNITS.find(u => u[0] === e.target.value)![1] as number) })}>
-              {UNITS.map(u => <option key={u[0]} value={u[0]}>{u[0]}</option>)}</select></span></label>
+            <Select value={unit} onChange={v => upd({ period: val * (UNITS.find(u => u[0] === v)![1] as number) })}
+              options={UNITS.map(u => ({ value: u[0], label: u[0] }))} /></span></label>
         <label className="f">anchor (rotation starts)
           <input className="in xs" type="datetime-local" value={(l.anchor || "").slice(0, 16)}
             onChange={e => upd({ anchor: new Date(e.target.value).toISOString() })} /></label>
@@ -89,16 +89,14 @@ function LayerEd({ l, users, upd, rm }: { l: Layer; users: User[]; upd: (p: Part
             <button onClick={() => upd({ users: l.users.filter((_, k) => k !== j) })} aria-label="remove">✕</button>
             {j < l.users.length - 1 && <button onClick={() => { const a = [...l.users];[a[j], a[j + 1]] = [a[j + 1], a[j]]; upd({ users: a }); }} aria-label="move down">↓</button>}
           </span>))}
-        <select className="in xs" value={pick} onChange={e => { if (e.target.value) upd({ users: [...l.users, e.target.value] }); setPick(""); }}>
-          <option value="">+ user</option>
-          {users.filter(u => !l.users.includes(u.id)).map(u => <option key={u.id} value={u.id}>{u.name}</option>)}
-        </select>
+        <Select value="" placeholder="+ user" onChange={v => { if (v) upd({ users: [...l.users, v] }); }}
+          options={users.filter(u => !l.users.includes(u.id)).map(u => ({ value: u.id, label: u.name }))} />
       </div>
       <div className="frow"><span className="f">windows (empty = 24/7)</span>
         {(l.windows || []).map((w, i) => (
           <span className="uchip" key={i}>
-            <select className="in xs" value={w.weekday} onChange={e => setWin(i, "weekday", +e.target.value)}>
-              {days.map((d, j) => <option key={j} value={j}>{d}</option>)}</select>
+            <Select value={String(w.weekday)} onChange={v => setWin(i, "weekday", +v)}
+              options={days.map((d, j) => ({ value: String(j), label: d }))} />
             <input className="in xs" type="time" style={{ width: 82 }} value={minToHM(w.start_min)} onChange={e => { const [h, m] = e.target.value.split(":").map(Number); setWin(i, "start_min", h * 60 + m); }} />
             –
             <input className="in xs" type="time" style={{ width: 82 }} value={minToHM(w.end_min)} onChange={e => { const [h, m] = e.target.value.split(":").map(Number); setWin(i, "end_min", h * 60 + m); }} />
