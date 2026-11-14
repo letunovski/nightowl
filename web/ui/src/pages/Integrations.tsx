@@ -4,8 +4,9 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "../components/Toasts";
 import { fmtT } from "../util";
 import Select from "../components/Select";
+import { useLang, t } from "../i18n";
 
-const KINDS = [["generic", "generic JSON"], ["alertmanager", "Alertmanager webhook"]];
+const KINDS = [["generic", "int.kGeneric"], ["alertmanager", "int.kAm"]];
 
 export default function Integrations() {
   const ints = useList<Integration[]>("integrations", "/integrations", 10000);
@@ -13,16 +14,17 @@ export default function Integrations() {
   const [name, setName] = useState("");
   const [kind, setKind] = useState("generic");
   const [sel, setSel] = useState<string | null>(null);
+  useLang();
   const it = (ints.data || []).find(i => i.id === sel);
 
-  const url = (t: string) => location.origin + "/api/v0/i/" + t;
+  const url = (tok: string) => location.origin + "/api/v0/i/" + tok;
 
   return (
     <>
-      <div className="tb"><b>{(ints.data || []).length} integrations</b>
-        <span className="muted">each gets a token URL — no login needed to push alerts</span></div>
+      <div className="tb"><b>{(ints.data || []).length} {t("int.title")}</b>
+        <span className="muted">{t("int.sub")}</span></div>
       <div className="tblwrap"><table>
-        <thead><tr><th>name</th><th>kind</th><th>token</th><th>created</th><th></th></tr></thead>
+        <thead><tr><th>{t("int.name")}</th><th>{t("int.kind")}</th><th>{t("int.token")}</th><th>{t("int.createdAt")}</th><th></th></tr></thead>
         <tbody>{(ints.data || []).map(i => (
           <tr key={i.id} className="row" data-id={i.id} onClick={() => setSel(sel === i.id ? null : i.id)}>
             <td>{i.name}</td><td className="mono muted">{i.kind}</td>
@@ -33,7 +35,7 @@ export default function Integrations() {
       </table></div>
       {it && (
         <div className="panel" style={{ marginTop: 14 }}>
-          <h3>{it.name} — {it.kind} <button className="btn xs" onClick={() => { navigator.clipboard.writeText(url(it.token)); toast("copied"); }}>copy url</button></h3>
+          <h3>{it.name} — {it.kind} <button className="btn xs" onClick={() => { navigator.clipboard.writeText(url(it.token)); toast(t("int.copied")); }}>{t("int.copyUrl")}</button></h3>
           <pre className="mono">{it.kind === "alertmanager" ? `receivers:
 - name: nightowl
   webhook_configs:
@@ -46,15 +48,15 @@ route:
       <form className="form" onSubmit={async e => {
         e.preventDefault();
         const r = await post<Integration>("/integrations", { name, kind });
-        toast("integration created"); setName(""); setSel(r.id); qc.invalidateQueries();
+        toast(t("int.created")); setName(""); setSel(r.id); qc.invalidateQueries();
       }}>
-        <b>new integration</b>
-        <input className="in xs" placeholder="name" required value={name} onChange={e => setName(e.target.value)} />
-        <Select value={kind} onChange={setKind} options={KINDS.map(([k, l]) => ({ value: k, label: l }))} />
-        <button className="btn xs accent">create</button>
+        <b>{t("int.new")}</b>
+        <input className="in xs" placeholder={t("int.name")} required value={name} onChange={e => setName(e.target.value)} />
+        <Select value={kind} onChange={setKind} options={KINDS.map(([k, l]) => ({ value: k, label: t(l) }))} />
+        <button className="btn xs accent">{t("a.create")}</button>
       </form>
       <div className="muted" style={{ fontSize: 11, marginTop: 10 }}>
-        unauthenticated intake also available: <span className="mono">POST /api/v0/alerts</span> and <span className="mono">POST /api/v0/integrations/alertmanager</span>
+        {t("int.anon")} <span className="mono">POST /api/v0/alerts</span> {t("int.and")} <span className="mono">POST /api/v0/integrations/alertmanager</span>
       </div>
     </>
   );

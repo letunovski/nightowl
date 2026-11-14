@@ -6,6 +6,7 @@ import { toast } from "../components/Toasts";
 import { days, minToHM, uname } from "../util";
 import Select from "../components/Select";
 import DateTime from "../components/DateTime";
+import { useLang, t } from "../i18n";
 
 const H = 3600e9;
 const UNITS = [["h", H], ["d", 24 * H], ["w", 168 * H]] as const;
@@ -14,6 +15,7 @@ export default function ScheduleEdit() {
   const { id } = useParams();
   const nav = useNavigate();
   const qc = useQueryClient();
+  useLang();
   const users = useList<User[]>("users", "/users", 60000);
   const [name, setName] = useState("");
   const [spec, setSpec] = useState<Spec>({ layers: [], overrides: [] });
@@ -23,34 +25,34 @@ export default function ScheduleEdit() {
     if (id !== "new") get<Schedule>("/schedules/" + id).then(s => { setName(s.name); setSpec(s.spec); setLoaded(true); });
   }, [id]);
 
-  if (!loaded) return <div className="spin">loading…</div>;
+  if (!loaded) return <div className="spin">{t("sch.loading")}</div>;
 
   const save = async () => {
-    if (!name.trim()) { toast("name required", true); return; }
+    if (!name.trim()) { toast(t("sch.nameReq"), true); return; }
     if (id === "new") await post("/schedules", { name, spec });
     else await post("/schedules/" + id, { name, spec });
-    toast("saved"); qc.invalidateQueries(); nav("/schedules");
+    toast(t("sch.saved")); qc.invalidateQueries(); nav("/schedules");
   };
-  const rm = async () => { await del("/schedules/" + id); toast("deleted"); qc.invalidateQueries(); nav("/schedules"); };
+  const rm = async () => { await del("/schedules/" + id); toast(t("sch.deleted")); qc.invalidateQueries(); nav("/schedules"); };
   const upd = (i: number, l: Partial<Layer>) => setSpec(s => ({ ...s, layers: s.layers.map((x, j) => j === i ? { ...x, ...l } : x) }));
 
   return (
     <>
       <div className="tb">
-        <input className="in" style={{ width: 240, fontWeight: 500 }} placeholder="schedule name" value={name} onChange={e => setName(e.target.value)} />
-        <button className="btn accent" onClick={save}>save</button>
-        {id !== "new" && <button className="btn danger" onClick={rm}>delete</button>}
-        <button className="btn" onClick={() => setSpec(s => ({ ...s, layers: [...s.layers, { anchor: new Date().toISOString(), period: 168 * H, users: [], windows: [] }] }))}>+ layer</button>
-        <button className="btn" onClick={() => setSpec(s => ({ ...s, overrides: [...(s.overrides || []), { start: "", end: "", user: "" }] }))}>+ override</button>
+        <input className="in" style={{ width: 240, fontWeight: 500 }} placeholder={t("sch.namePh")} value={name} onChange={e => setName(e.target.value)} />
+        <button className="btn accent" onClick={save}>{t("a.save")}</button>
+        {id !== "new" && <button className="btn danger" onClick={rm}>{t("a.delete")}</button>}
+        <button className="btn" onClick={() => setSpec(s => ({ ...s, layers: [...s.layers, { anchor: new Date().toISOString(), period: 168 * H, users: [], windows: [] }] }))}>{t("sch.addLayer")}</button>
+        <button className="btn" onClick={() => setSpec(s => ({ ...s, overrides: [...(s.overrides || []), { start: "", end: "", user: "" }] }))}>{t("oc.ovr")}</button>
       </div>
 
       {spec.layers.map((l, i) => <LayerEd key={i} l={l} users={users.data || []} upd={p => upd(i, p)}
         rm={() => setSpec(s => ({ ...s, layers: s.layers.filter((_, j) => j !== i) }))} />)}
 
-      {!!(spec.overrides || []).length && <div className="editor-card"><h4>overrides</h4>
+      {!!(spec.overrides || []).length && <div className="editor-card"><h4>{t("sch.overrides")}</h4>
         {spec.overrides.map((o, i) => (
           <div className="frow" key={i}>
-            <Select value={o.user} placeholder="user…"
+            <Select value={o.user} placeholder={t("sch.userPh")}
               onChange={v => setSpec(s => ({ ...s, overrides: s.overrides.map((x, j) => j === i ? { ...x, user: v } : x) }))}
               options={(users.data || []).map(u => ({ value: u.id, label: u.name }))} />
             <DateTime value={o.start ? new Date(o.start) : new Date()} onChange={d => setSpec(s => ({ ...s, overrides: s.overrides.map((x, j) => j === i ? { ...x, start: d.toISOString() } : x) }))} />
@@ -58,12 +60,13 @@ export default function ScheduleEdit() {
             <button className="btn xs danger" onClick={() => setSpec(s => ({ ...s, overrides: s.overrides.filter((_, j) => j !== i) }))}>✕</button>
           </div>))}
       </div>}
-      {!spec.layers.length && <div className="empty">add at least one layer — a layer is a rotation of users over a period</div>}
+      {!spec.layers.length && <div className="empty">{t("sch.needLayer")}</div>}
     </>
   );
 }
 
 function LayerEd({ l, users, upd, rm }: { l: Layer; users: User[]; upd: (p: Partial<Layer>) => void; rm: () => void }) {
+  useLang();
   const period = l.period / H;
   const unit = period % 168 === 0 ? "w" : period % 24 === 0 ? "d" : "h";
   const val = unit === "w" ? period / 168 : unit === "d" ? period / 24 : period;
@@ -72,28 +75,28 @@ function LayerEd({ l, users, upd, rm }: { l: Layer; users: User[]; upd: (p: Part
 
   return (
     <div className="editor-card">
-      <h4>layer — rotation
-        <button className="btn xs danger" onClick={rm}>remove</button></h4>
+      <h4>{t("sch.layerTitle")}
+        <button className="btn xs danger" onClick={rm}>{t("sch.remove")}</button></h4>
       <div className="frow">
-        <label className="f">period
+        <label className="f">{t("sch.period")}
           <span className="frow"><input className="in xs" type="number" min="1" style={{ width: 64 }} value={val}
             onChange={e => upd({ period: Math.max(1, +e.target.value) * (UNITS.find(u => u[0] === unit)![1] as number) })} />
             <Select value={unit} onChange={v => upd({ period: val * (UNITS.find(u => u[0] === v)![1] as number) })}
               options={UNITS.map(u => ({ value: u[0], label: u[0] }))} /></span></label>
-        <label className="f">anchor (rotation starts)
+        <label className="f">{t("sch.anchor")}
           <DateTime value={l.anchor ? new Date(l.anchor) : new Date()}
             onChange={d => upd({ anchor: d.toISOString() })} /></label>
       </div>
-      <div className="frow"><span className="f">rotation order</span>
+      <div className="frow"><span className="f">{t("sch.rotOrder")}</span>
         {l.users.map((u, j) => (
           <span className="uchip" key={u + j}>{uname(u)}
-            <button onClick={() => upd({ users: l.users.filter((_, k) => k !== j) })} aria-label="remove">✕</button>
-            {j < l.users.length - 1 && <button onClick={() => { const a = [...l.users];[a[j], a[j + 1]] = [a[j + 1], a[j]]; upd({ users: a }); }} aria-label="move down">↓</button>}
+            <button onClick={() => upd({ users: l.users.filter((_, k) => k !== j) })} aria-label={t("sch.remove")}>✕</button>
+            {j < l.users.length - 1 && <button onClick={() => { const a = [...l.users];[a[j], a[j + 1]] = [a[j + 1], a[j]]; upd({ users: a }); }} aria-label={t("sch.moveDown")}>↓</button>}
           </span>))}
-        <Select value="" placeholder="+ user" onChange={v => { if (v) upd({ users: [...l.users, v] }); }}
+        <Select value="" placeholder={t("sch.addUserPh")} onChange={v => { if (v) upd({ users: [...l.users, v] }); }}
           options={users.filter(u => !l.users.includes(u.id)).map(u => ({ value: u.id, label: u.name }))} />
       </div>
-      <div className="frow"><span className="f">windows (empty = 24/7)</span>
+      <div className="frow"><span className="f">{t("sch.windows")}</span>
         {(l.windows || []).map((w, i) => (
           <span className="uchip" key={i}>
             <Select value={String(w.weekday)} onChange={v => setWin(i, "weekday", +v)}
@@ -103,7 +106,7 @@ function LayerEd({ l, users, upd, rm }: { l: Layer; users: User[]; upd: (p: Part
             <input className="in xs" type="time" style={{ width: 82 }} value={minToHM(w.end_min)} onChange={e => { const [h, m] = e.target.value.split(":").map(Number); setWin(i, "end_min", h * 60 + m); }} />
             <button onClick={() => upd({ windows: (l.windows || []).filter((_, j) => j !== i) })}>✕</button>
           </span>))}
-        <button className="btn xs" onClick={() => upd({ windows: [...(l.windows || []), { weekday: 1, start_min: 9 * 60, end_min: 18 * 60 }] })}>+ window</button>
+        <button className="btn xs" onClick={() => upd({ windows: [...(l.windows || []), { weekday: 1, start_min: 9 * 60, end_min: 18 * 60 }] })}>{t("sch.addWindow")}</button>
       </div>
     </div>
   );

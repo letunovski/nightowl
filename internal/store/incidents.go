@@ -24,7 +24,7 @@ type IncidentUpdate struct {
 }
 
 func (s *Store) PutIncident(i Incident) error {
-	_, err := s.db.Exec(`INSERT INTO incidents(id,title,status,commander,resolved_at) VALUES(?,?,?,?,?)
+	_, err := s.exec(`INSERT INTO incidents(id,title,status,commander,resolved_at) VALUES(?,?,?,?,?)
 		ON CONFLICT(id) DO UPDATE SET title=excluded.title, status=excluded.status,
 		commander=excluded.commander, resolved_at=excluded.resolved_at`,
 		i.ID, i.Title, i.Status, i.Commander, tsPtr(i.ResolvedAt))
@@ -32,7 +32,7 @@ func (s *Store) PutIncident(i Incident) error {
 }
 
 func (s *Store) Incidents() ([]Incident, error) {
-	rows, err := s.db.Query(`SELECT id,title,status,commander,created_at,COALESCE(resolved_at,'') FROM incidents ORDER BY created_at DESC`)
+	rows, err := s.query(`SELECT id,title,status,commander,created_at,COALESCE(resolved_at,'') FROM incidents ORDER BY created_at DESC`)
 	if err != nil {
 		return nil, err
 	}
@@ -41,7 +41,7 @@ func (s *Store) Incidents() ([]Incident, error) {
 }
 
 func (s *Store) Incident(id string) (Incident, error) {
-	rows, err := s.db.Query(`SELECT id,title,status,commander,created_at,COALESCE(resolved_at,'') FROM incidents WHERE id=?`, id)
+	rows, err := s.query(`SELECT id,title,status,commander,created_at,COALESCE(resolved_at,'') FROM incidents WHERE id=?`, id)
 	if err != nil {
 		return Incident{}, err
 	}
@@ -57,12 +57,12 @@ func (s *Store) Incident(id string) (Incident, error) {
 }
 
 func (s *Store) LinkGroup(groupID, incidentID string) error {
-	_, err := s.db.Exec(`UPDATE alert_groups SET incident_id=? WHERE id=?`, incidentID, groupID)
+	_, err := s.exec(`UPDATE alert_groups SET incident_id=? WHERE id=?`, incidentID, groupID)
 	return err
 }
 
 func (s *Store) IncidentGroups(incidentID string) ([]alerts.Group, error) {
-	rows, err := s.db.Query(`SELECT id,fingerprint,status,title,service,severity,labels,annotations,
+	rows, err := s.query(`SELECT id,fingerprint,status,title,service,severity,labels,annotations,
 		COALESCE(policy_id,''),step_index,step_due_at,acked_by,
 		COALESCE(acked_at,''),COALESCE(resolved_at,''),
 		COALESCE(silenced_until,''),alert_count,created_at,last_alert_at,COALESCE(incident_id,'')
@@ -75,12 +75,12 @@ func (s *Store) IncidentGroups(incidentID string) ([]alerts.Group, error) {
 }
 
 func (s *Store) AddUpdate(u IncidentUpdate) error {
-	_, err := s.db.Exec(`INSERT INTO incident_updates(incident_id,author,text) VALUES(?,?,?)`, u.IncidentID, u.Author, u.Text)
+	_, err := s.exec(`INSERT INTO incident_updates(incident_id,author,text) VALUES(?,?,?)`, u.IncidentID, u.Author, u.Text)
 	return err
 }
 
 func (s *Store) IncidentUpdates(incidentID string) ([]IncidentUpdate, error) {
-	rows, err := s.db.Query(`SELECT id,incident_id,author,text,created_at FROM incident_updates WHERE incident_id=? ORDER BY id`, incidentID)
+	rows, err := s.query(`SELECT id,incident_id,author,text,created_at FROM incident_updates WHERE incident_id=? ORDER BY id`, incidentID)
 	if err != nil {
 		return nil, err
 	}

@@ -1,7 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 
 export type User = {
-  id: string; name: string; email?: string; telegram_id?: string;
+  id: string; name: string; email?: string; telegram_id?: string; phone?: string;
   role: string; rules: NotifyRule[];
 };
 export type NotifyRule = { delay_seconds: number; channel: string; to?: string };

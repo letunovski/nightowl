@@ -53,13 +53,13 @@ export default function Drawer({ id, policies, schedules, close, onInc }: {
   const [newCmd, setNewCmd] = useState("");
   const [confirmDel, setConfirmDel] = useState(false);
   const grip = (
-    <div className="dw-grab" role="separator" aria-orientation="vertical" aria-label="resize drawer"
-      onMouseDown={grab} onDoubleClick={dbl} title="drag to resize · double-click to toggle" />
+    <div className="dw-grab" role="separator" aria-orientation="vertical" aria-label={t("dw.grabAria")}
+      onMouseDown={grab} onDoubleClick={dbl} title={t("dw.grab")} />
   );
   if (!d.data) return (
     <div className="drawer" style={{ width: w }}>{grip}<div className="dw"><div className="dw-head">
-      <span className="dw-title muted">loading…</span>
-      <button className="btn xs" onClick={close} aria-label="Close">✕</button>
+      <span className="dw-title muted">{t("loading")}</span>
+      <button className="btn xs" onClick={close} aria-label={t("a.close")}>✕</button>
     </div></div></div>);
   const g = d.data.group;
   const pol = policies.find(p => p.id === g.policy_id);
@@ -67,7 +67,7 @@ export default function Drawer({ id, policies, schedules, close, onInc }: {
   const createInc = async () => {
     const ni = await post<Incident>("/incidents", { title: newTitle || g.title, commander: newCmd || undefined });
     await post(`/incidents/${ni.id}/alerts`, { group_id: id });
-    setNewInc(false); toast("linked to incident"); refresh();
+    setNewInc(false); toast(t("dw.incLinked")); refresh();
     onInc?.(ni.id);
   };
 
@@ -83,26 +83,26 @@ export default function Drawer({ id, policies, schedules, close, onInc }: {
     ...(d.data.events || []).map(e => ({ t: e.received_at, el: (
       <div className="tl" key={"e" + e.id}><span className="tl-t mono">{new Date(e.received_at).toLocaleTimeString("en-GB")}</span>
         <span className={"dot " + (e.status === "firing" ? "firing" : e.status === "resolved" ? "ok" : "info")} />
-        <div>alert <b>{e.status}</b> received
+        <div>{t("dw.tlAlert")} <b>{e.status}</b> {t("dw.tlRecv")}
           {!!e.payload && e.payload !== "{}" && <Payload p={e.payload} />}
         </div></div>) })),
     ...(d.data.notifications || []).map(n => ({ t: n.sent_at, el: (
       <div className="tl" key={"n" + n.id}><span className="tl-t mono">{new Date(n.sent_at).toLocaleTimeString("en-GB")}</span>
         <span className={"dot " + (n.status === "ok" ? "info" : "firing")} />
-        <div>notified <b>{n.channel}</b> → <span className="mono">{n.target}</span> · step {n.step + 1}
+        <div>{t("dw.tlNotified")} <b>{n.channel}</b> → <span className="mono">{n.target}</span> · {t("dw.tlStep")} {n.step + 1}
           {n.status !== "ok" && <span className="sev critical"> {n.status}: {n.error}</span>}
         </div></div>) })),
   ].sort((a, b) => +new Date(b.t) - +new Date(a.t)).map(x => x.el);
 
   return (
-    <div className="drawer" role="dialog" aria-label="Alert detail" style={{ width: w }}>
+    <div className="drawer" role="dialog" aria-label={t("dw.dialog")} style={{ width: w }}>
       {grip}
       <div className="dw">
         <div className="dw-head">
           <span className={"dot " + (g.status === "firing" ? "firing" : g.status === "acked" ? "acked" : "ok")} />
           <span className={"sev " + g.severity}>{g.severity}</span>
           <span className="dw-title">{g.title}</span>
-          <button className="btn xs" onClick={close} aria-label="Close">✕</button>
+          <button className="btn xs" onClick={close} aria-label={t("a.close")}>✕</button>
         </div>
         <div className="dw-actions">
           {g.status === "firing" && <button className="btn xs" onClick={() => act("ack")}>{t("a.ack")}</button>}
@@ -113,21 +113,21 @@ export default function Drawer({ id, policies, schedules, close, onInc }: {
                 { value: "480", label: "8h" }, { value: "1440", label: "24h" }]} />
             <button className="btn xs accent" onClick={() => act("resolve")}>{t("a.resolve")}</button>
           </>}
-          {g.status === "resolved" && <button className="btn xs danger" onClick={() => setConfirmDel(true)}>delete group</button>}
+          {g.status === "resolved" && <button className="btn xs danger" onClick={() => setConfirmDel(true)}>{t("dw.delGroup")}</button>}
           {g.incident_id ? <button className="btn xs ghost" onClick={() => onInc?.(g.incident_id!)}>{t("dw.openInc")}</button>
             : <Select value="" placeholder={t("dw.toIncident")} onChange={async v => {
                 if (!v) return;
                 if (v === "__new") { setNewTitle(g.title); setNewInc(true); return; }
                 await post(`/incidents/${v}/alerts`, { group_id: id });
-                toast("linked to incident"); refresh();
+                toast(t("dw.incLinked")); refresh();
               }} options={[{ value: "__new", label: t("dw.newIncident") },
                 ...(inc.data || []).filter(i => i.status !== "resolved")
                   .map(i => ({ value: i.id, label: i.title.slice(0, 34) }))]} />}
         </div>
         {newInc && (
           <Modal title={t("dw.declare")} onClose={() => setNewInc(false)} w={440}>
-            <label className="f">title
-              <input className="in" value={newTitle} autoFocus placeholder="what's on fire"
+            <label className="f">{t("inc.title")}
+              <input className="in" value={newTitle} autoFocus placeholder={t("dw.titlePh")}
                 onChange={e => setNewTitle(e.target.value)}
                 onKeyDown={e => { if (e.key === "Enter") createInc(); }} /></label>
             <label className="f">{t("dw.commander")}
@@ -146,27 +146,28 @@ export default function Drawer({ id, policies, schedules, close, onInc }: {
               <button className="btn xs danger" onClick={() => { setConfirmDel(false); act("delete"); }}>{t("a.delete")}</button>
             </div>
           </Modal>)}
-        <div className="dw-sec"><h4>{t("dw.escalation")} — {pol ? pol.name : "none"}</h4><Stepper g={g} pol={pol} schedules={schedules} /></div>
+        <div className="dw-sec"><h4>{t("dw.escalation")} — {pol ? pol.name : t("dw.none")}</h4><Stepper g={g} pol={pol} schedules={schedules} /></div>
         <div className="dw-sec"><h4>{t("dw.detail")}</h4>
-          {kv("id", g.id)}{kv("fingerprint", g.fingerprint.slice(0, 24))}
-          {kv("service", g.service || "—")}{kv("status", g.status)}
-          {kv("alerts", "×" + g.alert_count)}{kv("created", fmtT(g.created_at))}
-          {kv("last alert", age(g.last_alert_at) + " ago")}
-          {g.acked_by && kv("acked by", g.acked_by)}
-          {g.silenced_until && new Date(g.silenced_until) > new Date() && kv("silenced until", fmtT(g.silenced_until))}
+          {kv("id", g.id)}{kv(t("dw.kv.fingerprint"), g.fingerprint.slice(0, 24))}
+          {kv(t("dw.kv.service"), g.service || "—")}{kv(t("inc.status"), g.status)}
+          {kv(t("dw.kv.alerts"), "×" + g.alert_count)}{kv(t("dw.kv.created"), fmtT(g.created_at))}
+          {kv(t("dw.kv.lastAlert"), age(g.last_alert_at) + " " + t("dw.ago"))}
+          {g.acked_by && kv(t("dw.kv.ackedBy"), g.acked_by)}
+          {g.silenced_until && new Date(g.silenced_until) > new Date() && kv(t("dw.kv.silencedUntil"), fmtT(g.silenced_until))}
         </div>
         {!!Object.keys(g.labels || {}).length && <div className="dw-sec"><h4>{t("dw.labels")}</h4>
           <table className="mini"><tbody>{Object.entries(g.labels).map(([k, v]) => <tr key={k}><td className="mono">{k}</td><td className="mono">{v}</td></tr>)}</tbody></table></div>}
         {!!Object.keys(g.annotations || {}).length && <div className="dw-sec"><h4>{t("dw.annotations")}</h4>
           <table className="mini"><tbody>{Object.entries(g.annotations).map(([k, v]) => <tr key={k}><td className="mono">{k}</td><td>{v}</td></tr>)}</tbody></table></div>}
-        <div className="dw-sec"><h4>{t("dw.timeline")}</h4>{tl.length ? <div className="tlist">{tl}</div> : <div className="muted">no events</div>}</div>
+        <div className="dw-sec"><h4>{t("dw.timeline")}</h4>{tl.length ? <div className="tlist">{tl}</div> : <div className="muted">{t("dw.noEvents")}</div>}</div>
       </div>
     </div>
   );
 }
 
 function Stepper({ g, pol, schedules }: { g: Group; pol?: Policy; schedules: Schedule[] }) {
-  if (!pol?.steps.length) return <div className="muted">no policy attached</div>;
+  useLang();
+  if (!pol?.steps.length) return <div className="muted">{t("dw.noPolAttached")}</div>;
   const exhausted = g.status === "firing" && isZero(g.step_due_at);
   return (
     <div className="stepper">
@@ -175,16 +176,16 @@ function Stepper({ g, pol, schedules }: { g: Group; pol?: Policy; schedules: Sch
         return (
           <div className={"step " + cls} key={i}>
             <span className="step-dot" />
-            <span className="step-wait mono">{i === 0 ? "now" : "+" + s.wait_seconds + "s"}</span>
-            <span>{s.targets.map(t =>
-              t.kind === "schedule" ? "on-call:" + (schedules.find(x => x.id === t.schedule_id)?.name || t.schedule_id)
-              : t.kind === "user" ? uname(t.user_id || "")
-              : t.kind + (t.to ? ":" + t.to : "")).join(" + ")}</span>
-            {cls === "now" && !exhausted && <span className="muted">{until(g.step_due_at) || "due"}</span>}
+            <span className="step-wait mono">{i === 0 ? t("dw.now") : "+" + s.wait_seconds + "s"}</span>
+            <span>{s.targets.map(tg =>
+              tg.kind === "schedule" ? t("nav.oncall") + ":" + (schedules.find(x => x.id === tg.schedule_id)?.name || tg.schedule_id)
+              : tg.kind === "user" ? uname(tg.user_id || "")
+              : tg.kind + (tg.to ? ":" + tg.to : "")).join(" + ")}</span>
+            {cls === "now" && !exhausted && <span className="muted">{until(g.step_due_at) || t("dw.due")}</span>}
           </div>
         );
       })}
-      {exhausted && <div className="step-exh muted" style={{ paddingLeft: 16 }}>policy exhausted</div>}
+      {exhausted && <div className="step-exh muted" style={{ paddingLeft: 16 }}>{t("dw.exhausted")}</div>}
     </div>
   );
 }

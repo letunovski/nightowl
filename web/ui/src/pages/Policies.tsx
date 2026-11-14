@@ -1,34 +1,36 @@
 import { Policy, Schedule, Target, useList } from "../api";
 import { Link, useNavigate } from "react-router-dom";
 import { uname } from "../util";
+import { useLang, t } from "../i18n";
 
 export default function Policies() {
+  useLang();
   const policies = useList<Policy[]>("/policies", "/policies", 60000);
   const schedules = useList<Schedule[]>("schedules", "/schedules", 60000);
   const nav = useNavigate();
-  const tgt = (t: Target) =>
-    t.kind === "schedule" ? "on-call:" + (schedules.data?.find(s => s.id === t.schedule_id)?.name || "?")
-      : t.kind === "user" ? "user:" + uname(t.user_id || "")
-      : t.kind === "team" ? "team:" + t.to
-      : t.kind + (t.to ? ":" + t.to : "");
+  const tgt = (x: Target) =>
+    x.kind === "schedule" ? t("pol.tgSchedule") + (schedules.data?.find(s => s.id === x.schedule_id)?.name || "?")
+      : x.kind === "user" ? t("pol.tgUser") + uname(x.user_id || "")
+      : x.kind === "team" ? t("pol.tgTeam") + x.to
+      : x.kind + (x.to ? ":" + x.to : "");
   return (
     <>
-      <div className="tb"><b>{(policies.data || []).length} policies</b>
-        <Link className="btn xs accent" to="/policies/new">+ new policy</Link></div>
+      <div className="tb"><b>{(policies.data || []).length} {t("pol.count")}</b>
+        <Link className="btn xs accent" to="/policies/new">{t("pol.new")}</Link></div>
       <div className="tblwrap"><table>
-        <thead><tr><th>name</th><th>service</th><th>flow</th><th style={{ width: 60 }}></th></tr></thead>
+        <thead><tr><th>{t("pol.colName")}</th><th>{t("pol.colService")}</th><th>{t("pol.colFlow")}</th><th style={{ width: 60 }}></th></tr></thead>
         <tbody>{(policies.data || []).map(p => (
           <tr key={p.id} className="row" data-id={p.id} onClick={() => nav("/policies/" + p.id)}>
-            <td>{p.name}{p.default && <span className="tag" style={{ marginLeft: 6 }}>default</span>}</td>
+            <td>{p.name}{p.default && <span className="tag" style={{ marginLeft: 6 }}>{t("pol.default")}</span>}</td>
             <td className="svc">{p.service || "—"}</td>
             <td className="stepflow">{p.steps.map((s, i) => (
               <span key={i}>{i > 0 && <b> → +{s.wait_seconds}s → </b>}
                 {s.targets.map(tgt).join(" + ")}</span>))}
-              {p.repeat && <b> ↻ repeat</b>}</td>
-            <td><Link className="btn xs ghost" to={"/policies/" + p.id}>edit</Link></td>
+              {p.repeat && <b> ↻ {t("pol.repeat")}</b>}</td>
+            <td><Link className="btn xs ghost" to={"/policies/" + p.id}>{t("pol.edit")}</Link></td>
           </tr>))}</tbody>
       </table></div>
-      {!policies.data?.length && <div className="empty">no policies — <Link to="/policies/new">create one</Link> so alerts know who to page</div>}
+      {!policies.data?.length && <div className="empty">{t("pol.none")} <Link to="/policies/new">{t("pol.noneCta")}</Link> {t("pol.noneTail")}</div>}
     </>
   );
 }

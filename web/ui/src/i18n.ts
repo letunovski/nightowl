@@ -1,8 +1,16 @@
 import { useState, useEffect } from "react";
+import aDict from "./i18n/a.json";
+import bDict from "./i18n/b.json";
+import cDict from "./i18n/c.json";
+import dDict from "./i18n/d.json";
 
-export type Lang = "en" | "ru";
+export type Lang = "en" | "ru" | "zh" | "es" | "de";
+export const LANGS: Lang[] = ["en", "ru", "zh", "es", "de"];
+export const LANG_NAME: Record<Lang, string> = {
+  en: "English", ru: "Русский", zh: "中文", es: "Español", de: "Deutsch",
+};
 
-const D: Record<string, [string, string]> = {
+const D: Record<string, string[]> = {
   "sec.operate": ["operate", "работа"],
   "sec.configure": ["configure", "настройка"],
   "sec.observe": ["observe", "наблюдение"],
@@ -90,7 +98,105 @@ export function setLang(l: Lang) {
   subs.forEach(f => f());
 }
 export function getLang() { return cur; }
-export function t(k: string) { const e = D[k]; return e ? (cur === "en" ? e[0] : e[1]) : k; }
+export function t(k: string) {
+  const e = D[k];
+  return e ? (e[LANGS.indexOf(cur)] ?? e[0]) : k;
+}
+
+// merge a fragment of translations: {key: {en,ru,zh,es,de}}
+export function addDict(part: Record<string, Partial<Record<Lang, string>>>) {
+  for (const [k, v] of Object.entries(part)) {
+    D[k] = LANGS.map(l => v[l] ?? D[k]?.[LANGS.indexOf(l)] ?? v.en ?? k);
+  }
+}
+
+addDict(aDict);
+addDict(bDict);
+addDict(cDict);
+addDict(dDict);
+addDict({
+  "me.phone":   { en: "phone (sms/voice)", ru: "телефон (sms/voice)", zh: "电话（短信/语音）", es: "teléfono (sms/voz)", de: "Telefon (SMS/Anruf)" },
+  "me.phonePh": { en: "+1555…", ru: "+79…", zh: "+86…", es: "+34…", de: "+49…" },
+});
+
+// zh/es/de backfill for the original en+ru keys above
+addDict({
+  "sec.operate":   { zh: "操作", es: "operar", de: "betrieb" },
+  "sec.configure": { zh: "配置", es: "configurar", de: "konfigurieren" },
+  "sec.observe":   { zh: "观测", es: "observar", de: "beobachten" },
+  "sec.account":   { zh: "账户", es: "cuenta", de: "konto" },
+  "nav.queue":       { zh: "队列", es: "cola", de: "warteschlange" },
+  "nav.incidents":   { zh: "事件", es: "incidentes", de: "vorfälle" },
+  "nav.oncall":      { zh: "值班", es: "guardia", de: "bereitschaft" },
+  "nav.schedules":   { zh: "排班", es: "horarios", de: "dienstpläne" },
+  "nav.policies":    { zh: "策略", es: "políticas", de: "richtlinien" },
+  "nav.users":       { zh: "成员", es: "usuarios", de: "benutzer" },
+  "nav.teams":       { zh: "团队", es: "equipos", de: "teams" },
+  "nav.silences":    { zh: "静默", es: "silencios", de: "stummschaltungen" },
+  "nav.integrations":{ zh: "集成", es: "integraciones", de: "integrationen" },
+  "nav.deliveries":  { zh: "投递", es: "entregas", de: "zustellungen" },
+  "nav.reports":     { zh: "报表", es: "informes", de: "berichte" },
+  "nav.import":      { zh: "导入", es: "importar", de: "import" },
+  "nav.me":          { zh: "我的资料", es: "mi perfil", de: "mein profil" },
+  "search":      { zh: "搜索 / 命令", es: "buscar / comandos", de: "suche / befehle" },
+  "oncall.pill": { zh: "值班中", es: "de guardia", de: "im dienst" },
+  "signout":     { zh: "退出", es: "salir", de: "abmelden" },
+  "login.user":   { zh: "用户名", es: "usuario", de: "benutzername" },
+  "login.pass":   { zh: "密码", es: "contraseña", de: "passwort" },
+  "login.show":   { zh: "显示密码", es: "mostrar contraseña", de: "passwort anzeigen" },
+  "login.hide":   { zh: "隐藏密码", es: "ocultar contraseña", de: "passwort verbergen" },
+  "login.signin": { zh: "登录", es: "entrar", de: "anmelden" },
+  "login.busy":   { zh: "登录中…", es: "entrando…", de: "anmeldung…" },
+  "login.err":    { zh: "用户名或密码不匹配", es: "usuario o contraseña incorrectos", de: "benutzername oder passwort stimmt nicht" },
+  "login.trust":  { zh: "自托管——告警不会离开此主机", es: "self-hosted — tus alertas no salen de este host", de: "self-hosted — deine alarme verlassen diesen host nicht" },
+  "login.sub":    { zh: "值班控制台", es: "consola de guardia", de: "bereitschaftskonsole" },
+  "q.open":     { zh: "待处理", es: "abiertas", de: "offen" },
+  "q.firing":   { zh: "触发中", es: "activas", de: "aktiv" },
+  "q.acked":    { zh: "已确认", es: "confirmadas", de: "bestätigt" },
+  "q.silenced": { zh: "已静默", es: "silenciadas", de: "stumm" },
+  "q.resolved": { zh: "已解决", es: "resueltas", de: "gelöst" },
+  "q.all":      { zh: "全部", es: "todas", de: "alle" },
+  "q.filter":   { zh: "按标题 / 服务 / id 筛选", es: "filtrar por título / servicio / id", de: "titel / service / id filtern" },
+  "q.clear":    { zh: "队列已清空——当前没有告警", es: "cola vacía — nada está paginando", de: "warteschlange leer — nichts piept gerade" },
+  "a.ack":     { zh: "确认", es: "confirmar", de: "bestätigen" },
+  "a.silence": { zh: "静默…", es: "silenciar…", de: "stummschalten…" },
+  "a.resolve": { zh: "解决", es: "resolver", de: "lösen" },
+  "a.delete":  { zh: "删除", es: "eliminar", de: "löschen" },
+  "a.cancel":  { zh: "取消", es: "cancelar", de: "abbrechen" },
+  "a.save":    { zh: "保存", es: "guardar", de: "speichern" },
+  "a.open":    { zh: "打开 →", es: "abrir →", de: "öffnen →" },
+  "dw.escalation": { zh: "升级", es: "escalado", de: "eskalation" },
+  "dw.detail":     { zh: "详情", es: "detalles", de: "details" },
+  "dw.labels":     { zh: "标签", es: "etiquetas", de: "labels" },
+  "dw.annotations":{ zh: "注解", es: "anotaciones", de: "annotationen" },
+  "dw.timeline":   { zh: "时间线", es: "cronología", de: "zeitverlauf" },
+  "dw.toIncident": { zh: "→ 事件…", es: "→ incidente…", de: "→ vorfall…" },
+  "dw.newIncident":{ zh: "+ 新建事件…", es: "+ declarar incidente…", de: "+ vorfall melden…" },
+  "dw.declare":    { zh: "创建事件", es: "declarar incidente", de: "vorfall melden" },
+  "dw.declareBtn": { zh: "创建并关联", es: "declarar + vincular", de: "melden + verknüpfen" },
+  "dw.commander":  { zh: "指挥", es: "comandante", de: "einsatzleiter" },
+  "dw.openInc":    { zh: "事件 →", es: "incidente →", de: "vorfall →" },
+  "dw.updPh":      { zh: "状态更新——目前掌握什么？", es: "actualización — ¿qué sabemos?", de: "status-update — was wissen wir?" },
+  "dw.post":       { zh: "发布", es: "publicar", de: "senden" },
+  "inc.declare":   { zh: "创建", es: "declarar", de: "melden" },
+  "dw.delQ":    { zh: "删除告警分组？", es: "¿eliminar grupo de alertas?", de: "alert-gruppe löschen?" },
+  "dw.delBody": { zh: "分组将被永久删除；投递记录保留。", es: "el grupo se elimina permanentemente; el historial de entregas se conserva.", de: "die gruppe wird endgültig entfernt; der zustellungsverlauf bleibt erhalten." },
+  "oc.today":    { zh: "今天", es: "hoy", de: "heute" },
+  "oc.week":     { zh: "周", es: "semana", de: "woche" },
+  "oc.handoff":  { zh: "交接", es: "relevo", de: "übergabe" },
+  "oc.ovr":      { zh: "+ 顶替", es: "+ cobertura", de: "+ vertretung" },
+  "oc.editPlan": { zh: "编辑排班", es: "editar plan", de: "plan bearbeiten" },
+  "oc.ovrTitle": { zh: "顶替", es: "cobertura", de: "vertretung" },
+  "oc.ovrWho":   { zh: "顶替人", es: "quién cubre", de: "wer vertritt" },
+  "oc.ovrFrom":  { zh: "开始", es: "desde", de: "von" },
+  "oc.ovrTo":    { zh: "结束", es: "hasta", de: "bis" },
+  "oc.ovrHint":  { zh: "此人在该时段内顶替排班人员", es: "esta persona reemplaza al programado dentro del intervalo", de: "diese person ersetzt den geplanten dienst im fenster" },
+  "oc.ovrAdd":   { zh: "添加顶替", es: "añadir cobertura", de: "vertretung hinzufügen" },
+  "oc.nobody":   { zh: "无人值班", es: "nadie de guardia", de: "niemand im dienst" },
+  "oc.legend":   { zh: "顶替——代替排班人员值班", es: "cobertura — alguien sustituye al programado", de: "vertretung — ersetzt den geplanten dienst" },
+  "oc.clickDay": { zh: "点击为此日期添加顶替", es: "clic para añadir cobertura a este día", de: "klicken, um vertretung für diesen tag zu adden" },
+  "oc.schedules":{ zh: "排班数", es: "horarios", de: "dienstpläne" },
+});
 
 export function useLang(): Lang {
   const [, force] = useState(0);

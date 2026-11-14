@@ -7,6 +7,9 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"net/smtp"
+	"net/url"
+	"strings"
 	"time"
 )
 
@@ -113,6 +116,71 @@ func (t Telegram) Send(ctx context.Context, n Notification, to string) error {
 	defer resp.Body.Close()
 	if resp.StatusCode >= 300 {
 		return fmt.Errorf("telegram: %s", resp.Status)
+	}
+	return nil
+}
+
+// Email sends through plain SMTP. Addr = "host:port", Auth may be nil for
+// open relays (lan). From is the envelope+header sender; to = recipient.
+type Email struct {
+	Addr string
+	Auth smtp.Auth
+	From string
+}
+
+func (e Email) Name() string { return "email" }
+func (e Email) Send(_ context.Context, n Notification, to string) error {
+	if e.Addr == "" || e.From == "" {
+		return fmt.Errorf("email: NIGHTOWL_SMTP_* not configured")
+	}
+	msg := fmt.Sprintf("From: %s\r\nTo: %s\r\nSubject: [%s] %s\r\n\r\n%s\r\n",
+		e.From, to, strings.ToUpper(n.Severity), n.Title, n.Body)
+	return smtp.SendMail(e.Addr, e.Auth, e.From, []string{to}, []byte(msg))
+}
+
+// Twilio sends SMS and voice calls through one account. Kind = "sms"|"voice".
+type Twilio struct {
+	C    *http.Client
+	SID  string
+	Auth string
+	From string
+	Kind string
+}
+
+func (t Twilio) Name() string { return t.Kind }
+func (t Twilio) Send(ctx context.Context, n Notification, to string) error {
+	if t.SID == "" || t.Auth == "" || t.From == "" {
+		return fmt.Errorf("%s: NIGHTOWL_TWILIO_* not configured", t.Kind)
+	}
+	api := "https://api.twilio.com/2010-04-01/Accounts/" + t.SID + "/"
+	form := url.Values{"From": {t.From}, "To": {to}}
+	var endpoint string
+	if t.Kind == "voice" {
+		endpoint = api + "Calls.json"
+		form.Set("Twiml", fmt.Sprintf(
+			`<Response><Say voice="alice">Nightowl %s alert. %s. Service %s.</Say></Response>`,
+			n.Severity, n.Title, n.Service))
+	} else {
+		endpoint = api + "Messages.json"
+		form.Set("Body", fmt.Sprintf("[nightowl] %s [%s] %s", n.Title, n.Severity, n.Service))
+	}
+	req, err := http.NewRequestWithContext(ctx, "POST", endpoint, strings.NewReader(form.Encode()))
+	if err != nil {
+		return err
+	}
+	req.SetBasicAuth(t.SID, t.Auth)
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	resp, err := client(t.C).Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= 300 {
+		var b struct {
+			Message string `json:"message"`
+		}
+		json.NewDecoder(resp.Body).Decode(&b)
+		return fmt.Errorf("twilio: %s %s", resp.Status, b.Message)
 	}
 	return nil
 }

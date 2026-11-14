@@ -1,14 +1,16 @@
 import { useEffect, useRef, useState } from "react";
+import { useLang, t } from "../i18n";
 
-const WD = ["mo", "tu", "we", "th", "fr", "sa", "su"];
-const MON = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 const pad = (n: number) => String(n).padStart(2, "0");
 
 export function fmtDT(d: Date) {
-  return `${WD[(d.getDay() + 6) % 7]} ${d.getDate()} ${MON[d.getMonth()]} · ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  return `${t(`wd.${(d.getDay() + 6) % 7}`)} ${d.getDate()} ${t(`mon.${d.getMonth()}`)} · ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
 export default function DateTime({ value, onChange }: { value: Date; onChange: (d: Date) => void }) {
+  useLang();
+  const WD = [0, 1, 2, 3, 4, 5, 6].map(i => t(`wd.${i}`));
+  const MON = Array.from({ length: 12 }, (_, i) => t(`mon.${i}`));
   const [open, setOpen] = useState(false);
   const [up, setUp] = useState(false);
   const [view, setView] = useState(() => new Date(value.getFullYear(), value.getMonth(), 1));

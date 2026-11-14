@@ -4,54 +4,127 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"time"
 
+	_ "github.com/lib/pq"
 	_ "modernc.org/sqlite"
 
 	"github.com/nightowl-sh/nightowl/internal/schedule"
 )
 
-type Store struct{ db *sql.DB }
+type Store struct {
+	db       *sql.DB
+	pg       bool   // postgres dialect: $N params, no strftime
+	nowExpr  string // SQL fragment yielding RFC3339-ish utc timestamp
+}
 
+// Open accepts a sqlite path, ":memory:", or a postgres:// DSN.
 func Open(path string) (*Store, error) {
-	dsn := path
-	if path != ":memory:" {
-		dsn = "file:" + path + "?_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)"
+	s := &Store{}
+	var db *sql.DB
+	var err error
+	switch {
+	case strings.HasPrefix(path, "postgres://"), strings.HasPrefix(path, "postgresql://"):
+		s.pg = true
+		s.nowExpr = `to_char(now() at time zone 'utc','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`
+		db, err = sql.Open("postgres", path)
+	default:
+		s.nowExpr = `strftime('%Y-%m-%dT%H:%M:%fZ','now')`
+		dsn := path
+		if path != ":memory:" {
+			dsn = "file:" + path + "?_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)"
+		}
+		db, err = sql.Open("sqlite", dsn)
+		// :memory: gives each pooled conn its own empty db — pin to one.
+		if path == ":memory:" {
+			db.SetMaxOpenConns(1)
+		}
 	}
-	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
 		return nil, err
 	}
-	// :memory: gives each pooled conn its own empty db — pin to one.
-	if path == ":memory:" {
-		db.SetMaxOpenConns(1)
+	s.db = db
+	sc := schema
+	if s.pg {
+		sc = strings.ReplaceAll(schema,
+			"INTEGER PRIMARY KEY AUTOINCREMENT", "BIGSERIAL PRIMARY KEY")
+		sc = strings.ReplaceAll(sc,
+			`strftime('%Y-%m-%dT%H:%M:%fZ','now')`, s.nowExpr)
 	}
-	if _, err := db.Exec(schema); err != nil {
+	if _, err := db.Exec(sc); err != nil {
 		return nil, fmt.Errorf("migrate: %w", err)
 	}
 	for _, c := range groupColumns {
-		var n int
-		if err := db.QueryRow(`SELECT count(*) FROM pragma_table_info('alert_groups') WHERE name=?`, c[0]).Scan(&n); err != nil {
+		if err := s.ensureColumn("alert_groups", c); err != nil {
 			return nil, err
-		}
-		if n == 0 {
-			if _, err := db.Exec(`ALTER TABLE alert_groups ADD COLUMN ` + c[0] + ` ` + c[1]); err != nil {
-				return nil, fmt.Errorf("migrate alert_groups.%s: %w", c[0], err)
-			}
 		}
 	}
 	for _, c := range userColumns {
-		var n int
-		if err := db.QueryRow(`SELECT count(*) FROM pragma_table_info('users') WHERE name=?`, c[0]).Scan(&n); err != nil {
+		if err := s.ensureColumn("users", c); err != nil {
 			return nil, err
 		}
-		if n == 0 {
-			if _, err := db.Exec(`ALTER TABLE users ADD COLUMN ` + c[0] + ` ` + c[1]); err != nil {
-				return nil, fmt.Errorf("migrate users.%s: %w", c[0], err)
-			}
-		}
 	}
-	return &Store{db: db}, nil
+	return s, nil
+}
+
+func (s *Store) ensureColumn(table string, c [2]string) error {
+	var n int
+	var q string
+	var args []any
+	if s.pg {
+		q = `SELECT count(*) FROM information_schema.columns
+			WHERE table_schema = current_schema() AND table_name = $1 AND column_name = $2`
+		args = []any{table, c[0]}
+	} else {
+		q = `SELECT count(*) FROM pragma_table_info('` + table + `') WHERE name=?`
+		args = []any{c[0]}
+	}
+	if err := s.db.QueryRow(q, args...).Scan(&n); err != nil {
+		return err
+	}
+	if n != 0 {
+		return nil
+	}
+	if _, err := s.exec(`ALTER TABLE ` + table + ` ADD COLUMN ` + c[0] + ` ` + c[1]); err != nil {
+		return fmt.Errorf("migrate %s.%s: %w", table, c[0], err)
+	}
+	return nil
+}
+
+// q rewrites ? placeholders to $N for postgres and resolves @NOW.
+func (s *Store) q(query string) string {
+	query = strings.ReplaceAll(query, "@NOW", s.nowExpr)
+	if !s.pg {
+		return query
+	}
+	var b strings.Builder
+	b.Grow(len(query) + 8)
+	n, inStr := 0, false
+	for i := 0; i < len(query); i++ {
+		c := query[i]
+		if c == '\'' {
+			inStr = !inStr
+		} else if c == '?' && !inStr {
+			n++
+			fmt.Fprintf(&b, "$%d", n)
+			continue
+		}
+		b.WriteByte(c)
+	}
+	return b.String()
+}
+
+func (s *Store) exec(query string, args ...any) (sql.Result, error) {
+	return s.db.Exec(s.q(query), args...)
+}
+
+func (s *Store) query(query string, args ...any) (*sql.Rows, error) {
+	return s.db.Query(s.q(query), args...)
+}
+
+func (s *Store) queryRow(query string, args ...any) *sql.Row {
+	return s.db.QueryRow(s.q(query), args...)
 }
 
 func (s *Store) Close() error { return s.db.Close() }
@@ -166,6 +239,7 @@ var userColumns = [][2]string{
 	{"role", "TEXT NOT NULL DEFAULT 'member'"},
 	{"password_hash", "TEXT DEFAULT ''"},
 	{"rules", "TEXT NOT NULL DEFAULT '[]'"},
+	{"phone", "TEXT DEFAULT ''"},
 }
 
 // --- entities ---
@@ -174,7 +248,7 @@ var userColumns = [][2]string{
 // send on Channel (target = user's channel address or To override).
 type NotifyRule struct {
 	DelaySeconds int    `json:"delay_seconds"`
-	Channel      string `json:"channel"` // telegram | ntfy | webhook | log
+	Channel      string `json:"channel"` // telegram | ntfy | webhook | email | sms | voice | log
 	To           string `json:"to,omitempty"`
 }
 
@@ -183,6 +257,7 @@ type User struct {
 	Name         string       `json:"name"`
 	Email        string       `json:"email,omitempty"`
 	TelegramID   string       `json:"telegram_id,omitempty"`
+	Phone        string       `json:"phone,omitempty"`
 	Role         string       `json:"role"`
 	Rules        []NotifyRule `json:"rules"`
 	PasswordHash string       `json:"-"`
@@ -231,16 +306,16 @@ type Silence struct {
 
 func (s *Store) PutUser(u User) error {
 	rules, _ := json.Marshal(u.Rules)
-	_, err := s.db.Exec(`INSERT INTO users(id,name,email,telegram_id,role,password_hash,rules) VALUES(?,?,?,?,?,?,?)
+	_, err := s.exec(`INSERT INTO users(id,name,email,telegram_id,phone,role,password_hash,rules) VALUES(?,?,?,?,?,?,?,?)
 		ON CONFLICT(id) DO UPDATE SET name=excluded.name, email=excluded.email,
-		telegram_id=excluded.telegram_id, role=excluded.role, rules=excluded.rules,
+		telegram_id=excluded.telegram_id, phone=excluded.phone, role=excluded.role, rules=excluded.rules,
 		password_hash=CASE WHEN excluded.password_hash='' THEN users.password_hash ELSE excluded.password_hash END`,
-		u.ID, u.Name, u.Email, u.TelegramID, u.Role, u.PasswordHash, rules)
+		u.ID, u.Name, u.Email, u.TelegramID, u.Phone, u.Role, u.PasswordHash, rules)
 	return err
 }
 
 func (s *Store) Users() ([]User, error) {
-	rows, err := s.db.Query(`SELECT id,name,email,telegram_id,COALESCE(role,'member'),COALESCE(rules,'[]') FROM users ORDER BY name`)
+	rows, err := s.query(`SELECT id,name,email,telegram_id,COALESCE(phone,''),COALESCE(role,'member'),COALESCE(rules,'[]') FROM users ORDER BY name`)
 	if err != nil {
 		return nil, err
 	}
@@ -249,7 +324,7 @@ func (s *Store) Users() ([]User, error) {
 	for rows.Next() {
 		var u User
 		var rules string
-		if err := rows.Scan(&u.ID, &u.Name, &u.Email, &u.TelegramID, &u.Role, &rules); err != nil {
+		if err := rows.Scan(&u.ID, &u.Name, &u.Email, &u.TelegramID, &u.Phone, &u.Role, &rules); err != nil {
 			return nil, err
 		}
 		json.Unmarshal([]byte(rules), &u.Rules)
@@ -261,8 +336,8 @@ func (s *Store) Users() ([]User, error) {
 func (s *Store) User(id string) (User, error) {
 	var u User
 	var rules string
-	err := s.db.QueryRow(`SELECT id,name,email,telegram_id,COALESCE(role,'member'),COALESCE(rules,'[]'),COALESCE(password_hash,'')
-		FROM users WHERE id=?`, id).Scan(&u.ID, &u.Name, &u.Email, &u.TelegramID, &u.Role, &rules, &u.PasswordHash)
+	err := s.queryRow(`SELECT id,name,email,telegram_id,COALESCE(phone,''),COALESCE(role,'member'),COALESCE(rules,'[]'),COALESCE(password_hash,'')
+		FROM users WHERE id=?`, id).Scan(&u.ID, &u.Name, &u.Email, &u.TelegramID, &u.Phone, &u.Role, &rules, &u.PasswordHash)
 	json.Unmarshal([]byte(rules), &u.Rules)
 	return u, err
 }
@@ -270,8 +345,8 @@ func (s *Store) User(id string) (User, error) {
 func (s *Store) UserByName(name string) (User, error) {
 	var u User
 	var rules string
-	err := s.db.QueryRow(`SELECT id,name,email,telegram_id,COALESCE(role,'member'),COALESCE(rules,'[]'),COALESCE(password_hash,'')
-		FROM users WHERE name=?`, name).Scan(&u.ID, &u.Name, &u.Email, &u.TelegramID, &u.Role, &rules, &u.PasswordHash)
+	err := s.queryRow(`SELECT id,name,email,telegram_id,COALESCE(phone,''),COALESCE(role,'member'),COALESCE(rules,'[]'),COALESCE(password_hash,'')
+		FROM users WHERE name=?`, name).Scan(&u.ID, &u.Name, &u.Email, &u.TelegramID, &u.Phone, &u.Role, &rules, &u.PasswordHash)
 	json.Unmarshal([]byte(rules), &u.Rules)
 	return u, err
 }
@@ -283,13 +358,13 @@ func (s *Store) PutSchedule(sc Schedule) error {
 	if err != nil {
 		return err
 	}
-	_, err = s.db.Exec(`INSERT INTO schedules(id,name,spec) VALUES(?,?,?)
+	_, err = s.exec(`INSERT INTO schedules(id,name,spec) VALUES(?,?,?)
 		ON CONFLICT(id) DO UPDATE SET name=excluded.name, spec=excluded.spec`, sc.ID, sc.Name, spec)
 	return err
 }
 
 func (s *Store) Schedules() ([]Schedule, error) {
-	rows, err := s.db.Query(`SELECT id,name,spec FROM schedules ORDER BY name`)
+	rows, err := s.query(`SELECT id,name,spec FROM schedules ORDER BY name`)
 	if err != nil {
 		return nil, err
 	}
@@ -312,7 +387,7 @@ func (s *Store) Schedules() ([]Schedule, error) {
 func (s *Store) Schedule(id string) (Schedule, error) {
 	var sc Schedule
 	var spec string
-	err := s.db.QueryRow(`SELECT id,name,spec FROM schedules WHERE id=?`, id).Scan(&sc.ID, &sc.Name, &spec)
+	err := s.queryRow(`SELECT id,name,spec FROM schedules WHERE id=?`, id).Scan(&sc.ID, &sc.Name, &spec)
 	if err != nil {
 		return sc, err
 	}
@@ -326,7 +401,7 @@ func (s *Store) PutSilence(si Silence) error {
 	if err != nil {
 		return err
 	}
-	_, err = s.db.Exec(`INSERT INTO silences(id,matchers,comment,starts_at,ends_at) VALUES(?,?,?,?,?)
+	_, err = s.exec(`INSERT INTO silences(id,matchers,comment,starts_at,ends_at) VALUES(?,?,?,?,?)
 		ON CONFLICT(id) DO UPDATE SET matchers=excluded.matchers, comment=excluded.comment,
 		starts_at=excluded.starts_at, ends_at=excluded.ends_at`,
 		si.ID, m, si.Comment, si.StartsAt.UTC().Format(time.RFC3339), si.EndsAt.UTC().Format(time.RFC3339))
@@ -334,7 +409,7 @@ func (s *Store) PutSilence(si Silence) error {
 }
 
 func (s *Store) Silences() ([]Silence, error) {
-	rows, err := s.db.Query(`SELECT id,matchers,comment,starts_at,ends_at FROM silences`)
+	rows, err := s.query(`SELECT id,matchers,comment,starts_at,ends_at FROM silences`)
 	if err != nil {
 		return nil, err
 	}

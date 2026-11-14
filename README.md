@@ -11,7 +11,8 @@ started because Grafana OnCall OSS got archived (2026-03) and Opsgenie dies
 ```
 go run ./cmd/nightowl -demo -db :memory:    # seeded demo, console on :8080
 ./nightowl -db nightowl.db                 # real run, sqlite persists
-docker compose up                          # same, containerized
+./nightowl -db "postgres://u:p@host/db"    # or postgres (DATABASE_URL also works)
+docker compose up                          # nightowl + postgres, containerized
 ```
 
 console: **queue** (firing/acked, live escalation ticking) · **on-call**
@@ -29,8 +30,21 @@ POST /api/v0/integrations/alertmanager     # alertmanager webhook
 
 alertmanager.yml: `webhook_configs: [{url: "http://nightowl:8080/api/v0/integrations/alertmanager"}]`
 
-notification channels: `log` (always), `webhook`, `ntfy`, `telegram`
-(`NIGHTOWL_TELEGRAM_TOKEN` env, users carry `telegram_id`).
+notification channels: `log` (always), `webhook`, `ntfy`, `telegram`,
+`email`, `sms`, `voice`. personal rules chain them with delays —
+channel 1 fires now, later channels queue and cancel on ack.
+
+```
+NIGHTOWL_TELEGRAM_TOKEN   bot api token        → users carry telegram_id
+NIGHTOWL_NTFY_BASE        topic base           → default https://ntfy.sh
+NIGHTOWL_SMTP_ADDR        host:port            → email
+NIGHTOWL_SMTP_USER/PASS   optional auth        → email
+NIGHTOWL_SMTP_FROM        envelope sender      → email
+NIGHTOWL_TWILIO_SID       account sid          → sms + voice
+NIGHTOWL_TWILIO_TOKEN     auth token           → sms + voice
+NIGHTOWL_TWILIO_FROM      caller/mSender id    → sms + voice
+DATABASE_URL              postgres://dsn       → replaces -db
+```
 
 ## what's inside
 
@@ -38,11 +52,15 @@ notification channels: `log` (always), `webhook`, `ntfy`, `telegram`
   night shifts through midnight), overrides, tz-aware — with tests
 - escalation: ordered policies, per-service routing, silences,
   ack/resolve, delivery log per attempt
-- zero-dep stdlib http, modernc sqlite (no cgo), embedded ui, no cdn calls
+- zero-dep stdlib http, modernc sqlite or postgres (lib/pq), embedded ui,
+  no cdn calls
+- auth (sessions+roles), teams, incidents/war-rooms, reports,
+  grafana oncall + opsgenie config importers
+- ui in en / ru / zh / es / de
 
 ## roadmap
 
-- [ ] grafana oncall + opsgenie config importers — the migration wedge
-- [ ] voice calls / sms (twilio), mobile pwa
-- [ ] auth (oidc/local), teams, rest coverage of remaining entities
-- [ ] repeat policies, rotation gap detection, on-call report
+- [x] voice calls / sms (twilio), telegram, email (smtp)
+- [x] grafana oncall + opsgenie config importers — the migration wedge
+- [x] auth (local), teams, incidents, on-call report
+- [ ] mobile pwa, repeat policies, rotation gap detection

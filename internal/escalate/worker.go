@@ -90,8 +90,13 @@ func ruleTarget(u store.User, r store.NotifyRule) string {
 	if r.To != "" {
 		return r.To
 	}
-	if r.Channel == "telegram" {
+	switch r.Channel {
+	case "telegram":
 		return u.TelegramID
+	case "email":
+		return u.Email
+	case "sms", "voice":
+		return u.Phone
 	}
 	return u.Name
 }

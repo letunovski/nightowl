@@ -1,0 +1,38 @@
+import puppeteer from "puppeteer-core";
+const CHROME = "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
+const b = await puppeteer.launch({ executablePath: CHROME, headless: "new" });
+const p = await b.newPage();
+await p.setViewport({ width: 1400, height: 900 });
+const errs = [];
+p.on("console", m => { if (m.type() === "error") errs.push(m.text()); });
+await p.goto("http://127.0.0.1:47820/login", { waitUntil: "networkidle0" });
+await p.type("input", "admin");
+await p.type('input[type="password"]', "nightowl");
+await p.click('button[type="submit"], .btn.accent');
+await p.waitForSelector(".side", { timeout: 8000 });
+await p.goto("http://127.0.0.1:47820/me", { waitUntil: "networkidle0" });
+await new Promise(r => setTimeout(r, 1200));
+// open the language select
+const opened = await p.evaluate(() => {
+  const btns = [...document.querySelectorAll(".vsel .sel-btn")];
+  const b = btns.find(x => /english|рус|中文|espa|deutsch/i.test(x.textContent));
+  if (!b) return "no lang select found: " + btns.map(x=>x.textContent).join("|");
+  b.click(); return "opened";
+});
+console.log("lang select:", opened);
+await new Promise(r => setTimeout(r, 400));
+const opts = await p.evaluate(() => [...document.querySelectorAll(".sel-pop .sel-it")].map(x => x.textContent));
+console.log("options:", JSON.stringify(opts));
+await p.evaluate(() => { [...document.querySelectorAll(".sel-pop .sel-it")].find(x => x.textContent === "中文")?.click(); });
+await new Promise(r => setTimeout(r, 800));
+const navZh = await p.evaluate(() => [...document.querySelectorAll(".side nav a, .side a")].map(a => a.textContent.trim()).filter(Boolean).slice(0, 8));
+console.log("nav zh:", JSON.stringify(navZh));
+await p.screenshot({ path: "shots/zh.png" });
+await p.evaluate(() => { [...document.querySelectorAll(".vsel .sel-btn")].find(x => /中文|english/i.test(x.textContent))?.click(); });
+await new Promise(r => setTimeout(r, 300));
+await p.evaluate(() => { [...document.querySelectorAll(".sel-pop .sel-it")].find(x => x.textContent === "Русский")?.click(); });
+await new Promise(r => setTimeout(r, 600));
+const navRu = await p.evaluate(() => [...document.querySelectorAll(".side nav a, .side a")].map(a => a.textContent.trim()).filter(Boolean).slice(0, 8));
+console.log("nav ru:", JSON.stringify(navRu));
+console.log("errors:", errs.length ? errs : "none");
+await b.close();

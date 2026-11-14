@@ -23,14 +23,14 @@ export default function Incidents() {
 
   const declare = async () => {
     const ni = await post<Incident>("/incidents", { title, commander: cmd || undefined });
-    toast("incident declared"); setDecl(false); setTitle(""); setCmd("");
+    toast(t("inc.declared")); setDecl(false); setTitle(""); setCmd("");
     qc.invalidateQueries();
     setSel(ni.id);
   };
 
   const row = (i: Incident) => (
     <tr key={i.id} className="row" data-id={i.id} onClick={() => setSel(i.id)}>
-      <td><span className={"sev " + STATUS[i.status]?.cls}>{STATUS[i.status]?.label || i.status}</span></td>
+      <td><span className={"sev " + STATUS[i.status]?.cls}>{STATUS[i.status] ? t(`incd.st.${i.status}`) : i.status}</span></td>
       <td className="title">{i.title}</td>
       <td className="mono muted">{i.commander || "—"}</td>
       <td className="mono muted">{i.id.slice(0, 10)}</td>
@@ -40,19 +40,19 @@ export default function Incidents() {
 
   return (
     <>
-      <div className="tb"><b>{open.length} active</b>
-        <span className="muted">war rooms — group related alerts, track status, post updates</span>
+      <div className="tb"><b>{open.length} {t("inc.active")}</b>
+        <span className="muted">{t("inc.sub")}</span>
         <button className="btn xs accent" style={{ marginLeft: "auto" }} onClick={() => setDecl(true)}>{t("inc.declare")}</button>
       </div>
       <div className="tblwrap"><table>
-        <thead><tr><th>status</th><th>incident</th><th>commander</th><th>id</th><th>{closed.length ? "age/resolved" : "age"}</th></tr></thead>
+        <thead><tr><th>{t("inc.status")}</th><th>{t("inc.incident")}</th><th>{t("dw.commander")}</th><th>id</th><th>{closed.length ? t("inc.ageRes") : t("inc.age")}</th></tr></thead>
         <tbody>{open.map(row)}{closed.map(row)}</tbody>
       </table></div>
-      {!inc.data?.length && <div className="empty">no incidents — when alerts correlate, declare one and run the response here</div>}
+      {!inc.data?.length && <div className="empty">{t("inc.empty")}</div>}
       {decl && (
         <Modal title={t("dw.declare")} onClose={() => setDecl(false)} w={440}>
-          <label className="f">title
-            <input className="in" value={title} autoFocus required placeholder="what's on fire? e.g. payments-api 5xx spike"
+          <label className="f">{t("inc.title")}
+            <input className="in" value={title} autoFocus required placeholder={t("inc.titlePh")}
               onChange={e => setTitle(e.target.value)}
               onKeyDown={e => { if (e.key === "Enter" && title.trim()) declare(); }} /></label>
           <label className="f">{t("dw.commander")}

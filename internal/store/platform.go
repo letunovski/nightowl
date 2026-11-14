@@ -8,7 +8,7 @@ import (
 // install stays open until someone sets one, then everything locks.
 func (s *Store) AuthEnabled() bool {
 	var n int
-	if err := s.db.QueryRow(`SELECT count(*) FROM users WHERE password_hash != ''`).Scan(&n); err != nil {
+	if err := s.queryRow(`SELECT count(*) FROM users WHERE password_hash != ''`).Scan(&n); err != nil {
 		return false
 	}
 	return n > 0
@@ -17,41 +17,41 @@ func (s *Store) AuthEnabled() bool {
 // --- sessions ---
 
 func (s *Store) NewSession(token, userID string, ttl time.Duration) error {
-	_, err := s.db.Exec(`INSERT INTO sessions(token,user_id,expires_at) VALUES(?,?,?)`,
+	_, err := s.exec(`INSERT INTO sessions(token,user_id,expires_at) VALUES(?,?,?)`,
 		token, userID, ts(time.Now().Add(ttl)))
 	return err
 }
 
 func (s *Store) SessionUser(token string) (User, error) {
 	var uid, exp string
-	err := s.db.QueryRow(`SELECT user_id, expires_at FROM sessions WHERE token=?`, token).Scan(&uid, &exp)
+	err := s.queryRow(`SELECT user_id, expires_at FROM sessions WHERE token=?`, token).Scan(&uid, &exp)
 	if err != nil {
 		return User{}, err
 	}
 	e := parseTS(exp)
 	if e == nil || e.Before(time.Now()) {
-		s.db.Exec(`DELETE FROM sessions WHERE token=?`, token)
+		s.exec(`DELETE FROM sessions WHERE token=?`, token)
 		return User{}, errNotFound
 	}
 	return s.User(uid)
 }
 
 func (s *Store) DeleteSession(token string) error {
-	_, err := s.db.Exec(`DELETE FROM sessions WHERE token=?`, token)
+	_, err := s.exec(`DELETE FROM sessions WHERE token=?`, token)
 	return err
 }
 
 // --- integrations ---
 
 func (s *Store) PutIntegration(i Integration) error {
-	_, err := s.db.Exec(`INSERT INTO integrations(id,name,kind,token) VALUES(?,?,?,?)
+	_, err := s.exec(`INSERT INTO integrations(id,name,kind,token) VALUES(?,?,?,?)
 		ON CONFLICT(id) DO UPDATE SET name=excluded.name, kind=excluded.kind, token=excluded.token`,
 		i.ID, i.Name, i.Kind, i.Token)
 	return err
 }
 
 func (s *Store) Integrations() ([]Integration, error) {
-	rows, err := s.db.Query(`SELECT id,name,kind,token,created_at FROM integrations ORDER BY created_at`)
+	rows, err := s.query(`SELECT id,name,kind,token,created_at FROM integrations ORDER BY created_at`)
 	if err != nil {
 		return nil, err
 	}
@@ -72,21 +72,21 @@ func (s *Store) Integrations() ([]Integration, error) {
 func (s *Store) IntegrationByToken(token string) (Integration, error) {
 	var i Integration
 	var c string
-	err := s.db.QueryRow(`SELECT id,name,kind,token,created_at FROM integrations WHERE token=?`, token).
+	err := s.queryRow(`SELECT id,name,kind,token,created_at FROM integrations WHERE token=?`, token).
 		Scan(&i.ID, &i.Name, &i.Kind, &i.Token, &c)
 	i.CreatedAt = deref(parseTS(c))
 	return i, err
 }
 
 func (s *Store) DeleteIntegration(id string) error {
-	_, err := s.db.Exec(`DELETE FROM integrations WHERE id=?`, id)
+	_, err := s.exec(`DELETE FROM integrations WHERE id=?`, id)
 	return err
 }
 
 // --- teams ---
 
 func (s *Store) PutTeam(t Team) error {
-	if _, err := s.db.Exec(`INSERT INTO teams(id,name) VALUES(?,?)
+	if _, err := s.exec(`INSERT INTO teams(id,name) VALUES(?,?)
 		ON CONFLICT(id) DO UPDATE SET name=excluded.name`, t.ID, t.Name); err != nil {
 		return err
 	}
@@ -102,11 +102,11 @@ func (s *Store) SetTeamMembers(teamID string, userIDs []string) error {
 		return err
 	}
 	defer tx.Rollback()
-	if _, err := tx.Exec(`DELETE FROM team_members WHERE team_id=?`, teamID); err != nil {
+	if _, err := tx.Exec(s.q(`DELETE FROM team_members WHERE team_id=?`), teamID); err != nil {
 		return err
 	}
 	for _, uid := range userIDs {
-		if _, err := tx.Exec(`INSERT INTO team_members(team_id,user_id) VALUES(?,?)`, teamID, uid); err != nil {
+		if _, err := tx.Exec(s.q(`INSERT INTO team_members(team_id,user_id) VALUES(?,?)`), teamID, uid); err != nil {
 			return err
 		}
 	}
@@ -114,7 +114,7 @@ func (s *Store) SetTeamMembers(teamID string, userIDs []string) error {
 }
 
 func (s *Store) Teams() ([]Team, error) {
-	rows, err := s.db.Query(`SELECT t.id,t.name FROM teams t ORDER BY t.name`)
+	rows, err := s.query(`SELECT t.id,t.name FROM teams t ORDER BY t.name`)
 	if err != nil {
 		return nil, err
 	}
@@ -134,7 +134,7 @@ func (s *Store) Teams() ([]Team, error) {
 }
 
 func (s *Store) teamMembers(teamID string) []string {
-	rows, err := s.db.Query(`SELECT user_id FROM team_members WHERE team_id=? ORDER BY user_id`, teamID)
+	rows, err := s.query(`SELECT user_id FROM team_members WHERE team_id=? ORDER BY user_id`, teamID)
 	if err != nil {
 		return nil
 	}
@@ -149,14 +149,14 @@ func (s *Store) teamMembers(teamID string) []string {
 }
 
 func (s *Store) DeleteTeam(id string) error {
-	s.db.Exec(`DELETE FROM team_members WHERE team_id=?`, id)
-	_, err := s.db.Exec(`DELETE FROM teams WHERE id=?`, id)
+	s.exec(`DELETE FROM team_members WHERE team_id=?`, id)
+	_, err := s.exec(`DELETE FROM teams WHERE id=?`, id)
 	return err
 }
 
 func (s *Store) TeamMembersByName(name string) ([]string, error) {
 	var id string
-	if err := s.db.QueryRow(`SELECT id FROM teams WHERE name=?`, name).Scan(&id); err != nil {
+	if err := s.queryRow(`SELECT id FROM teams WHERE name=?`, name).Scan(&id); err != nil {
 		return nil, err
 	}
 	return s.teamMembers(id), nil
@@ -165,13 +165,13 @@ func (s *Store) TeamMembersByName(name string) ([]string, error) {
 // --- pending notifications (personal rules queue) ---
 
 func (s *Store) EnqueueNotify(p PendingNotify) error {
-	_, err := s.db.Exec(`INSERT INTO pending_notifications(id,group_id,step,user_id,channel,target,due_at)
+	_, err := s.exec(`INSERT INTO pending_notifications(id,group_id,step,user_id,channel,target,due_at)
 		VALUES(?,?,?,?,?,?,?)`, p.ID, p.GroupID, p.Step, p.UserID, p.Channel, p.Target, ts(p.DueAt))
 	return err
 }
 
 func (s *Store) DueNotifications(now time.Time) ([]PendingNotify, error) {
-	rows, err := s.db.Query(`SELECT id,group_id,step,user_id,channel,target,due_at FROM pending_notifications
+	rows, err := s.query(`SELECT id,group_id,step,user_id,channel,target,due_at FROM pending_notifications
 		WHERE status='pending' AND due_at<=? ORDER BY due_at LIMIT 100`, ts(now))
 	if err != nil {
 		return nil, err
@@ -192,14 +192,14 @@ func (s *Store) DueNotifications(now time.Time) ([]PendingNotify, error) {
 }
 
 func (s *Store) CompleteNotification(id, status string) error {
-	_, err := s.db.Exec(`UPDATE pending_notifications SET status=? WHERE id=?`, status, id)
+	_, err := s.exec(`UPDATE pending_notifications SET status=? WHERE id=?`, status, id)
 	return err
 }
 
 // CancelPending drops unsent personal-rule notifications when an
 // alert gets acked/resolved — the point of the delay was to wake them.
 func (s *Store) CancelPending(groupID string) error {
-	_, err := s.db.Exec(`UPDATE pending_notifications SET status='cancelled'
+	_, err := s.exec(`UPDATE pending_notifications SET status='cancelled'
 		WHERE group_id=? AND status='pending'`, groupID)
 	return err
 }

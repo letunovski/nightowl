@@ -14,7 +14,7 @@ func (s *Store) PutPolicy(p Policy) error {
 	if err != nil {
 		return err
 	}
-	_, err = s.db.Exec(`INSERT INTO policies(id,name,service,is_default,repeat,steps) VALUES(?,?,?,?,?,?)
+	_, err = s.exec(`INSERT INTO policies(id,name,service,is_default,repeat,steps) VALUES(?,?,?,?,?,?)
 		ON CONFLICT(id) DO UPDATE SET name=excluded.name, service=excluded.service,
 		is_default=excluded.is_default, repeat=excluded.repeat, steps=excluded.steps`,
 		p.ID, p.Name, p.Service, p.Default, p.Repeat, steps)
@@ -22,7 +22,7 @@ func (s *Store) PutPolicy(p Policy) error {
 }
 
 func (s *Store) Policies() ([]Policy, error) {
-	rows, err := s.db.Query(`SELECT id,name,service,is_default,repeat,steps FROM policies ORDER BY name`)
+	rows, err := s.query(`SELECT id,name,service,is_default,repeat,steps FROM policies ORDER BY name`)
 	if err != nil {
 		return nil, err
 	}
@@ -70,18 +70,18 @@ func (s *Store) PolicyFor(service string) (Policy, bool, error) {
 func (s *Store) putGroup(g alerts.Group) error {
 	labels, _ := json.Marshal(g.Labels)
 	ann, _ := json.Marshal(g.Annotations)
-	_, err := s.db.Exec(`INSERT INTO alert_groups(
+	_, err := s.exec(`INSERT INTO alert_groups(
 		id,fingerprint,status,title,service,severity,labels,annotations,
 		policy_id,step_index,step_due_at,acked_by,acked_at,resolved_at,
 		silenced_until,alert_count,last_alert_at,updated_at)
-		VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+		VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,@NOW)
 		ON CONFLICT(id) DO UPDATE SET
 		status=excluded.status, title=excluded.title, service=excluded.service,
 		severity=excluded.severity, labels=excluded.labels, annotations=excluded.annotations,
 		policy_id=excluded.policy_id, step_index=excluded.step_index, step_due_at=excluded.step_due_at,
 		acked_by=excluded.acked_by, acked_at=excluded.acked_at, resolved_at=excluded.resolved_at,
 		silenced_until=excluded.silenced_until, alert_count=excluded.alert_count,
-		last_alert_at=excluded.last_alert_at, updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')`,
+		last_alert_at=excluded.last_alert_at, updated_at=@NOW`,
 		g.ID, g.Fingerprint, g.Status, g.Title, g.Service, g.Severity, labels, ann,
 		g.PolicyID, g.StepIndex, ts(g.StepDueAt), g.AckedBy, tsPtr(g.AckedAt),
 		tsPtr(g.ResolvedAt), tsPtr(g.SilencedUntil), g.AlertCount, ts(g.LastAlertAt))
@@ -101,7 +101,7 @@ func (s *Store) Groups(status string) ([]alerts.Group, error) {
 		args = append(args, status)
 	}
 	q += ` ORDER BY last_alert_at DESC`
-	rows, err := s.db.Query(q, args...)
+	rows, err := s.query(q, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -110,7 +110,7 @@ func (s *Store) Groups(status string) ([]alerts.Group, error) {
 }
 
 func (s *Store) Group(id string) (alerts.Group, error) {
-	rows, err := s.db.Query(`SELECT id,fingerprint,status,title,service,severity,labels,annotations,
+	rows, err := s.query(`SELECT id,fingerprint,status,title,service,severity,labels,annotations,
 		COALESCE(policy_id,''),step_index,step_due_at,acked_by,
 		COALESCE(acked_at,''),COALESCE(resolved_at,''),
 		COALESCE(silenced_until,''),alert_count,created_at,last_alert_at,COALESCE(incident_id,'') FROM alert_groups WHERE id=?`, id)
@@ -130,7 +130,7 @@ func (s *Store) Group(id string) (alerts.Group, error) {
 
 // OpenGroupByFingerprint finds a live (non-resolved) group for a key.
 func (s *Store) OpenGroupByFingerprint(fp string) (alerts.Group, error) {
-	rows, err := s.db.Query(`SELECT id,fingerprint,status,title,service,severity,labels,annotations,
+	rows, err := s.query(`SELECT id,fingerprint,status,title,service,severity,labels,annotations,
 		COALESCE(policy_id,''),step_index,step_due_at,acked_by,
 		COALESCE(acked_at,''),COALESCE(resolved_at,''),
 		COALESCE(silenced_until,''),alert_count,created_at,last_alert_at,COALESCE(incident_id,'') FROM alert_groups
@@ -153,7 +153,7 @@ func (s *Store) OpenGroupByFingerprint(fp string) (alerts.Group, error) {
 // Silenced groups are skipped by the caller after load (matchers are
 // label-level, cheaper in Go).
 func (s *Store) DueGroups(now time.Time) ([]alerts.Group, error) {
-	rows, err := s.db.Query(`SELECT id,fingerprint,status,title,service,severity,labels,annotations,
+	rows, err := s.query(`SELECT id,fingerprint,status,title,service,severity,labels,annotations,
 		COALESCE(policy_id,''),step_index,step_due_at,acked_by,
 		COALESCE(acked_at,''),COALESCE(resolved_at,''),
 		COALESCE(silenced_until,''),alert_count,created_at,last_alert_at,COALESCE(incident_id,'') FROM alert_groups
@@ -166,7 +166,7 @@ func (s *Store) DueGroups(now time.Time) ([]alerts.Group, error) {
 }
 
 func (s *Store) LogEvent(groupID, status string, payload json.RawMessage, id string) error {
-	_, err := s.db.Exec(`INSERT INTO alert_events(id,group_id,status,payload) VALUES(?,?,?,?)`,
+	_, err := s.exec(`INSERT INTO alert_events(id,group_id,status,payload) VALUES(?,?,?,?)`,
 		id, groupID, status, payload)
 	return err
 }
@@ -180,7 +180,7 @@ type Event struct {
 }
 
 func (s *Store) Events(groupID string) ([]Event, error) {
-	rows, err := s.db.Query(`SELECT id,status,payload,received_at FROM alert_events
+	rows, err := s.query(`SELECT id,status,payload,received_at FROM alert_events
 		WHERE group_id=? ORDER BY received_at DESC LIMIT 100`, groupID)
 	if err != nil {
 		return nil, err
@@ -200,20 +200,20 @@ func (s *Store) Events(groupID string) ([]Event, error) {
 }
 
 func (s *Store) DeleteGroup(id string) error {
-	if _, err := s.db.Exec(`DELETE FROM alert_events WHERE group_id=?`, id); err != nil {
+	if _, err := s.exec(`DELETE FROM alert_events WHERE group_id=?`, id); err != nil {
 		return err
 	}
-	_, err := s.db.Exec(`DELETE FROM alert_groups WHERE id=?`, id)
+	_, err := s.exec(`DELETE FROM alert_groups WHERE id=?`, id)
 	return err
 }
 
 func (s *Store) DeleteSilence(id string) error {
-	_, err := s.db.Exec(`DELETE FROM silences WHERE id=?`, id)
+	_, err := s.exec(`DELETE FROM silences WHERE id=?`, id)
 	return err
 }
 
 func (s *Store) LogNotify(groupID string, step int, channel, target, status, errMsg string) error {
-	_, err := s.db.Exec(`INSERT INTO notification_log(group_id,step_index,channel,target,status,error)
+	_, err := s.exec(`INSERT INTO notification_log(group_id,step_index,channel,target,status,error)
 		VALUES(?,?,?,?,?,?)`, groupID, step, channel, target, status, errMsg)
 	return err
 }
@@ -238,7 +238,7 @@ func (s *Store) NotifyLog(groupID string) ([]NotifyAttempt, error) {
 		args = append(args, groupID)
 	}
 	q += ` ORDER BY id DESC LIMIT 200`
-	rows, err := s.db.Query(q, args...)
+	rows, err := s.query(q, args...)
 	if err != nil {
 		return nil, err
 	}

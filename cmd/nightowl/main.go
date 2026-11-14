@@ -5,6 +5,7 @@ import (
 	"flag"
 	"log"
 	"net/http"
+	"net/smtp"
 	"os"
 	"strings"
 
@@ -20,7 +21,13 @@ import (
 
 func main() {
 	addr := flag.String("addr", ":8080", "listen address")
-	dbPath := flag.String("db", "nightowl.db", "sqlite path (:memory: for ephemeral)")
+	dbDefault := "nightowl.db"
+	if v := os.Getenv("DATABASE_URL"); v != "" {
+		dbDefault = v
+	} else if v := os.Getenv("NIGHTOWL_DB"); v != "" {
+		dbDefault = v
+	}
+	dbPath := flag.String("db", dbDefault, "sqlite path, :memory:, or postgres://dsn")
 	demo := flag.Bool("demo", false, "seed demo data (users, schedule, policy, live alerts)")
 	admin := flag.String("admin", "", "create/update admin user as name:password")
 	flag.Parse()
@@ -46,11 +53,32 @@ func main() {
 	if !st.AuthEnabled() {
 		logger.Println("no passwords set — API is open. run with -admin name:pass to lock it")
 	}
+	var smtpAuth smtp.Auth
+	if u := os.Getenv("NIGHTOWL_SMTP_USER"); u != "" {
+		host := os.Getenv("NIGHTOWL_SMTP_ADDR")
+		if i := strings.Index(host, ":"); i > 0 {
+			host = host[:i]
+		}
+		smtpAuth = smtp.PlainAuth("", u, os.Getenv("NIGHTOWL_SMTP_PASS"), host)
+	}
 	channels := map[string]notify.Channel{
 		"log":      notify.Log{L: logger},
 		"webhook":  notify.Webhook{},
-		"ntfy":     notify.Ntfy{},
+		"ntfy":     notify.Ntfy{Base: os.Getenv("NIGHTOWL_NTFY_BASE")},
 		"telegram": notify.Telegram{Token: os.Getenv("NIGHTOWL_TELEGRAM_TOKEN")},
+		"email": notify.Email{
+			Addr: os.Getenv("NIGHTOWL_SMTP_ADDR"),
+			Auth: smtpAuth,
+			From: os.Getenv("NIGHTOWL_SMTP_FROM"),
+		},
+		"sms": notify.Twilio{
+			SID: os.Getenv("NIGHTOWL_TWILIO_SID"), Auth: os.Getenv("NIGHTOWL_TWILIO_TOKEN"),
+			From: os.Getenv("NIGHTOWL_TWILIO_FROM"), Kind: "sms",
+		},
+		"voice": notify.Twilio{
+			SID: os.Getenv("NIGHTOWL_TWILIO_SID"), Auth: os.Getenv("NIGHTOWL_TWILIO_TOKEN"),
+			From: os.Getenv("NIGHTOWL_TWILIO_FROM"), Kind: "voice",
+		},
 	}
 	worker := &escalate.Worker{St: st, D: escalate.Dispatcher{St: st, Channels: channels}}
 	go worker.Run(context.Background())
