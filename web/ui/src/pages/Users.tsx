@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { User, NotifyRule, useList, post, del } from "../api";
-import { useQueryClient } from "@tanstack/react-query";
+import { User, NotifyRule, useList, post, del, get } from "../api";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "../components/Toasts";
 import { fmtSecs } from "../util";
 import Select from "../components/Select";
@@ -12,6 +12,7 @@ const CH = ["log", "webhook", "ntfy", "telegram", "email", "sms", "voice"];
 
 export default function Users() {
   const users = useList<User[]>("users", "/users", 60000);
+  const me = useQuery({ queryKey: ["me"], queryFn: () => get<{ user?: { id: string } }>("/me"), staleTime: 60000 });
   const qc = useQueryClient();
   const [edit, setEdit] = useState<User | null>(null);
   const [delU, setDel] = useState<User | null>(null);
@@ -36,7 +37,8 @@ export default function Users() {
             <td className="muted" style={{ fontSize: 11 }}>{(u.rules || []).map(r => `+${fmtSecs(r.delay_seconds)} ${r.channel}`).join(" · ") || t("usr.rulesDefault")}</td>
             <td><div className="row-actions">
               <button className="btn xs" onClick={() => { setEdit(u); setNw(false); }}>{t("a.edit")}</button>
-              <button className="btn xs danger" onClick={() => setDel(u)}>✕</button>
+              {u.id !== me.data?.user?.id && !(u.role === "admin" && (users.data || []).filter(x => x.role === "admin").length <= 1) &&
+                <button className="btn xs danger" onClick={() => setDel(u)}>✕</button>}
             </div></td>
           </tr>))}</tbody>
       </table></div>

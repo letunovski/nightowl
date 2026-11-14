@@ -197,7 +197,34 @@ func (s *Server) deleteUser(w http.ResponseWriter, r *http.Request) {
 	if !s.adminOnly(w, r) {
 		return
 	}
-	if err := s.St.DeleteUser(r.PathValue("id")); err != nil {
+	id := r.PathValue("id")
+	target, err := s.St.User(id)
+	if err != nil {
+		writeErr(w, 404, err)
+		return
+	}
+	if me, err := s.sessionUser(r); err == nil && me.ID == id {
+		writeErr(w, 400, errors.New("cannot delete yourself"))
+		return
+	}
+	if target.Role == "admin" {
+		users, err := s.St.Users()
+		if err != nil {
+			writeErr(w, 500, err)
+			return
+		}
+		admins := 0
+		for _, u := range users {
+			if u.Role == "admin" {
+				admins++
+			}
+		}
+		if admins <= 1 {
+			writeErr(w, 400, errors.New("cannot delete the last admin"))
+			return
+		}
+	}
+	if err := s.St.DeleteUser(id); err != nil {
 		writeErr(w, 500, err)
 		return
 	}
