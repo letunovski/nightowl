@@ -85,6 +85,7 @@ func (s *Server) routes() {
 	a.HandleFunc("POST /api/v0/incidents/{id}/alerts", s.linkAlert)
 	a.HandleFunc("DELETE /api/v0/incidents/{id}/alerts/{gid}", s.unlinkAlert)
 	a.HandleFunc("POST /api/v0/incidents/{id}/updates", s.addUpdate)
+	a.HandleFunc("GET /api/v0/incidents/{id}/postmortem", s.postmortem)
 	a.HandleFunc("POST /api/v0/incidents/{id}/files", s.uploadFile)
 	a.HandleFunc("GET /api/v0/files/{id}", s.serveFile)
 	a.HandleFunc("POST /api/v0/alerts", func(w http.ResponseWriter, r *http.Request) { s.ingestGeneric(w, r, "generic") })

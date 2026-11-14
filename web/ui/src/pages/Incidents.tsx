@@ -5,7 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { get } from "../api";
 import { fmtT, age } from "../util";
 import { toast } from "../components/Toasts";
-import Modal from "../components/Modal";
+import EditDrawer from "../components/EditDrawer";
 import Select from "../components/Select";
 import IncidentDrawer, { STATUS } from "../components/IncidentDrawer";
 import Drawer from "../components/Drawer";
@@ -60,11 +60,10 @@ export default function Incidents() {
       </table></div>
       {!inc.data?.length && <div className="empty">{t("inc.empty")}</div>}
       {decl && (
-        <Modal title={t("dw.declare")} onClose={() => setDecl(false)} w={440}>
+        <EditDrawer title={t("dw.declare")} close={() => setDecl(false)}>
           <label className="f">{t("inc.title")}
             <input className="in" value={title} autoFocus required placeholder={t("inc.titlePh")}
-              onChange={e => setTitle(e.target.value)}
-              onKeyDown={e => { if (e.key === "Enter" && title.trim()) declare(); }} /></label>
+              onChange={e => setTitle(e.target.value)} /></label>
           <label className="f">{t("dw.commander")}
             <Select value={cmd} onChange={setCmd}
               options={(users.data || []).map(u => ({ value: u.name, label: u.name }))} /></label>
@@ -72,7 +71,7 @@ export default function Incidents() {
             <button className="btn xs" onClick={() => setDecl(false)}>{t("a.cancel")}</button>
             <button className="btn xs accent" disabled={!title.trim()} onClick={declare}>{t("inc.declare")}</button>
           </div>
-        </Modal>)}
+        </EditDrawer>)}
       {sel && <IncidentDrawer id={sel} close={closeInc} onAlert={setAlert} />}
       {alert && <Drawer id={alert} policies={policies.data || []} schedules={schedules.data || []}
         close={() => setAlert(null)} />}

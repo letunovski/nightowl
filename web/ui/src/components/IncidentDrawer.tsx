@@ -58,6 +58,19 @@ export default function IncidentDrawer({ id, close, onAlert }: { id: string; clo
     navigator.clipboard.writeText(location.origin + "/incidents/" + id);
     toast(t("incd.linkCopied"));
   };
+  const [pm, setPm] = useState<string | null>(null);
+  const openPm = async () => {
+    const r = await fetch(`/api/v0/incidents/${id}/postmortem`);
+    setPm(await r.text());
+  };
+  const dlPm = () => {
+    if (!pm) return;
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([pm], { type: "text/markdown" }));
+    a.download = `${id}-postmortem.md`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
   const takeCommand = async () => {
     const n = me.data?.user?.name;
     if (!n) return;
@@ -87,6 +100,7 @@ export default function IncidentDrawer({ id, close, onAlert }: { id: string; clo
           <span className={"sev " + (STATUS[inc.status]?.cls || "info")}>{STATUS[inc.status] ? t(`incd.st.${inc.status}`) : inc.status}</span>
           <span className="dw-title">{inc.title}</span>
           {depth > 0 && <span className="dw-depth mono" title={t("dw.stacked")}>▤{depth + 1}</span>}
+          <button className="btn xs ghost" onClick={openPm} title={t("incd.postmortem")}>⎙</button>
           <button className="btn xs ghost" onClick={copyLink} title={t("incd.copyLink")}>⛓</button>
           <button className="btn xs" onClick={close} aria-label={t("a.close")}>✕</button>
         </div>
@@ -170,6 +184,15 @@ export default function IncidentDrawer({ id, close, onAlert }: { id: string; clo
             <div className="m-foot">
               <button className="btn xs" onClick={() => setConfirmRes(false)}>{t("a.cancel")}</button>
               <button className="btn xs danger" onClick={() => { setConfirmRes(false); doStatus("resolved"); }}>{t("incd.resAnyway")}</button>
+            </div>
+          </Modal>)}
+        {pm !== null && (
+          <Modal title={t("incd.postmortem")} onClose={() => setPm(null)} w={560}>
+            <pre className="mono" style={{ whiteSpace: "pre-wrap", fontSize: 11.5, lineHeight: 1.5,
+              color: "var(--text-2)", maxHeight: "60vh", overflow: "auto", margin: 0 }}>{pm}</pre>
+            <div className="m-foot">
+              <button className="btn xs" onClick={() => { navigator.clipboard.writeText(pm); toast(t("me.saved")); }}>{t("a.copy")}</button>
+              <button className="btn xs accent" onClick={dlPm}>{t("a.download")}</button>
             </div>
           </Modal>)}
       </div>

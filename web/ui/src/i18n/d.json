@@ -677,5 +677,26 @@
     "zh": "你现在是指挥",
     "es": "ahora eres el comandante",
     "de": "du bist jetzt commander"
+  },
+  "incd.postmortem": {
+    "en": "postmortem",
+    "ru": "постмортем",
+    "zh": "复盘",
+    "es": "postmortem",
+    "de": "Postmortem"
+  },
+  "a.copy": {
+    "en": "copy",
+    "ru": "копировать",
+    "zh": "复制",
+    "es": "copiar",
+    "de": "kopieren"
+  },
+  "a.download": {
+    "en": "download .md",
+    "ru": "скачать .md",
+    "zh": "下载 .md",
+    "es": "descargar .md",
+    "de": ".md laden"
   }
 }
