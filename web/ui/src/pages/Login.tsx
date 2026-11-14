@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { post } from "../api";
-import Logo from "../components/Logo";
 
 export default function Login() {
   const nav = useNavigate();
@@ -39,7 +38,6 @@ export default function Login() {
       <div className="login-col">
         <form className="login-card" onSubmit={submit}>
           <div className="brand">
-            <span className="mark"><Logo size={22} /></span>
             <span className="word">nightowl<small>on-call console</small></span>
           </div>
           <div className="field">

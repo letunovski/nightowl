@@ -1,10 +1,39 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import { get, post, del, GroupDetail, Group, Policy, Schedule, Incident } from "../api";
 import { fmtT, age, until, isZero, userColor, uname } from "../util";
 import { toast } from "./Toasts";
 
 const kv = (k: string, v: React.ReactNode) =>
   <div className="kv" key={k}><span>{k}</span><span className="mono">{v}</span></div>;
+
+function useDrawerWidth() {
+  const [w, setW] = useState(() => {
+    const v = +(localStorage.getItem("dw-w") || 0);
+    return v >= 360 ? v : 460;
+  });
+  const grab = (e: React.MouseEvent) => {
+    e.preventDefault();
+    const startX = e.clientX, startW = w;
+    const move = (ev: MouseEvent) => {
+      const nw = Math.round(Math.min(window.innerWidth * 0.92, Math.max(360, startW + startX - ev.clientX)));
+      setW(nw);
+      localStorage.setItem("dw-w", String(nw));
+    };
+    const up = () => {
+      document.removeEventListener("mousemove", move);
+      document.removeEventListener("mouseup", up);
+    };
+    document.addEventListener("mousemove", move);
+    document.addEventListener("mouseup", up);
+  };
+  const dbl = () => {
+    const nw = w <= 460 ? Math.round(window.innerWidth * 0.72) : 460;
+    setW(nw);
+    localStorage.setItem("dw-w", String(nw));
+  };
+  return { w, grab, dbl };
+}
 
 export default function Drawer({ id, policies, schedules, close }: {
   id: string; policies: Policy[]; schedules: Schedule[]; close: () => void;
@@ -13,8 +42,13 @@ export default function Drawer({ id, policies, schedules, close }: {
   const d = useQuery({ queryKey: ["group", id], queryFn: () => get<GroupDetail>(`/groups/${id}`), refetchInterval: 3000 });
   const inc = useQuery({ queryKey: ["incidents"], queryFn: () => get<Incident[]>("/incidents"), refetchInterval: 10000 });
   const refresh = () => qc.invalidateQueries();
+  const { w, grab, dbl } = useDrawerWidth();
+  const grip = (
+    <div className="dw-grab" role="separator" aria-orientation="vertical" aria-label="resize drawer"
+      onMouseDown={grab} onDoubleClick={dbl} title="drag to resize · double-click to toggle" />
+  );
   if (!d.data) return (
-    <div className="drawer"><div className="dw"><div className="dw-head">
+    <div className="drawer" style={{ width: w }}>{grip}<div className="dw"><div className="dw-head">
       <span className="dw-title muted">loading…</span>
       <button className="btn xs" onClick={close} aria-label="Close">✕</button>
     </div></div></div>);
@@ -45,7 +79,8 @@ export default function Drawer({ id, policies, schedules, close }: {
   ].sort((a, b) => +new Date(b.t) - +new Date(a.t)).map(x => x.el);
 
   return (
-    <div className="drawer" role="dialog" aria-label="Alert detail">
+    <div className="drawer" role="dialog" aria-label="Alert detail" style={{ width: w }}>
+      {grip}
       <div className="dw">
         <div className="dw-head">
           <span className={"dot " + (g.status === "firing" ? "firing" : g.status === "acked" ? "acked" : "ok")} />

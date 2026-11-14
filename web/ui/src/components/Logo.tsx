@@ -1,13 +1,3 @@
-export default function Logo({ size = 16 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2">
-      <circle cx="8.5" cy="12" r="4.2" />
-      <circle cx="15.5" cy="12" r="4.2" />
-      <circle cx="8.5" cy="12" r="1.3" fill="#fff" stroke="none" />
-      <circle cx="15.5" cy="12" r="1.3" fill="#fff" stroke="none" />
-    </svg>
-  );
-}
 export const icons = {
   queue: <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4"><path d="M2 4h12M2 8h12M2 12h8" /></svg>,
   oncall: <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4"><rect x="2" y="3" width="12" height="11" rx="2" /><path d="M5 1v4M11 1v4M2 7h12" /></svg>,

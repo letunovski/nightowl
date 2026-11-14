@@ -6,7 +6,7 @@ import { uname } from "../util";
 import Palette from "./Palette";
 import Toasts from "./Toasts";
 
-import Logo, { icons } from "./Logo";
+import { icons } from "./Logo";
 
 const NAV: [string, { to: string; label: string; icon: keyof typeof icons }[]][] = [
   ["operate", [{ to: "/queue", label: "Queue", icon: "queue" }, { to: "/incidents", label: "Incidents", icon: "incidents" }, { to: "/oncall", label: "On-call", icon: "oncall" }]],
@@ -46,7 +46,6 @@ export default function Shell() {
     <div className="shell">
       <aside className="side">
         <div className="brand">
-          <span className="mark"><Logo /></span>
           <span className="word">nightowl<small>on-call</small></span>
         </div>
         <nav aria-label="Main navigation">
