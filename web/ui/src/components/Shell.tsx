@@ -10,7 +10,7 @@ import { useLang, t } from "../i18n";
 import { icons } from "./Logo";
 
 const NAV: [string, { to: string; label: string; icon: keyof typeof icons }[]][] = [
-  ["sec.operate", [{ to: "/queue", label: "nav.queue", icon: "queue" }, { to: "/incidents", label: "nav.incidents", icon: "incidents" }, { to: "/oncall", label: "nav.oncall", icon: "oncall" }]],
+  ["sec.operate", [{ to: "/queue", label: "nav.queue", icon: "queue" }, { to: "/incidents", label: "nav.incidents", icon: "incidents" }, { to: "/oncall", label: "nav.oncall", icon: "oncall" }, { to: "/heartbeats", label: "nav.heartbeats", icon: "heartbeats" }]],
   ["sec.configure", [
     { to: "/schedules", label: "nav.schedules", icon: "schedules" }, { to: "/policies", label: "nav.policies", icon: "policies" },
     { to: "/users", label: "nav.users", icon: "users" }, { to: "/teams", label: "nav.teams", icon: "teams" },

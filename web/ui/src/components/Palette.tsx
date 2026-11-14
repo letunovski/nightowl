@@ -5,7 +5,7 @@ import { fireTest } from "../api";
 import { useLang, t } from "../i18n";
 
 type Item = { label: string; hint?: string; run: () => void };
-const LINKS = ["queue", "incidents", "oncall", "schedules", "policies", "users", "teams", "silences", "integrations", "deliveries", "reports", "import", "me"];
+const LINKS = ["queue", "incidents", "oncall", "heartbeats", "schedules", "policies", "users", "teams", "silences", "integrations", "deliveries", "reports", "import", "me"];
 
 export default function Palette({ close }: { close: () => void }) {
   const nav = useNavigate();

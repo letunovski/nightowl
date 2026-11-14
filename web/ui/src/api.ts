@@ -33,6 +33,7 @@ export type Incident = { id: string; title: string; status: string; commander: s
 export type Attachment = { id: string; name: string; mime: string; size: number };
 export type IncidentUpdate = { id: number; incident_id: string; author: string; text: string; attachments?: Attachment[]; created_at: string };
 export type IncidentDetail = { incident: Incident; groups: Group[]; updates: IncidentUpdate[] };
+export type Heartbeat = { id: string; name: string; token: string; interval_sec: number; grace_sec: number; last_ping?: string; group_id?: string; state: string; created_at: string };
 export type Stats = { firing: number; acked: number; resolved: number; silenced: number; mtta_seconds?: number; mttr_seconds?: number };
 export type Report = { services: Record<string, Record<string, number>>; days: Record<string, number>; groups_total: number; mtta_seconds?: number; mttr_seconds?: number };
 

@@ -11,5 +11,6 @@ export const icons = {
   reports: <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4"><path d="M3 13V7M8 13V3M13 13v-7" /><path d="M2 13.5h12" /></svg>,
   import: <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4"><path d="M8 2v8M5 7l3 3 3-3" /><path d="M3 12v1.5A1.5 1.5 0 0 0 4.5 15h7a1.5 1.5 0 0 0 1.5-1.5V12" /></svg>,
   incidents: <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4"><path d="M8 2l6 11H2L8 2Z" /><path d="M8 6.5V9M8 11v.5" /></svg>,
+  heartbeats: <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4"><path d="M1 8.5h3l1.5-4.5 3.5 9 2-4.5h4" /></svg>,
   me: <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4"><circle cx="8" cy="5" r="2.8" /><path d="M3 14c0-3 2.2-4.5 5-4.5s5 1.5 5 4.5" /></svg>,
 };

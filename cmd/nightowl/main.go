@@ -9,9 +9,11 @@ import (
 	"net/smtp"
 	"os"
 	"strings"
+	"time"
 
 	"golang.org/x/crypto/bcrypt"
 
+	"github.com/nightowl-sh/nightowl/internal/alerts"
 	"github.com/nightowl-sh/nightowl/internal/api"
 	"github.com/nightowl-sh/nightowl/internal/app"
 	"github.com/nightowl-sh/nightowl/internal/escalate"
@@ -82,7 +84,10 @@ func main() {
 			From: os.Getenv("NIGHTOWL_TWILIO_FROM"), Kind: "voice",
 		},
 	}
-	worker := &escalate.Worker{St: st, D: escalate.Dispatcher{St: st, Channels: channels}}
+	worker := &escalate.Worker{St: st, D: escalate.Dispatcher{St: st, Channels: channels},
+		Fire: func(in alerts.Incoming) (*alerts.Group, error) {
+			return app.Ingest(st, in, time.Now().UTC(), func() string { return app.NewID("grp") })
+		}}
 	go worker.Run(context.Background())
 
 	if *demo {
@@ -106,7 +111,6 @@ func main() {
 	}
 	srv.FilesDir = dir
 	mux := http.NewServeMux()
-	mux.Handle("/status", web.StatusHandler())
 	mux.Handle("/api/", srv)
 	mux.Handle("/healthz", srv)
 	mux.Handle("/", web.Handler())

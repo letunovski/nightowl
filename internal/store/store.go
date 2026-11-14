@@ -238,6 +238,17 @@ CREATE TABLE IF NOT EXISTS files (
     path TEXT NOT NULL,
     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
 );
+CREATE TABLE IF NOT EXISTS heartbeats (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    token TEXT NOT NULL UNIQUE,
+    interval_sec INTEGER NOT NULL DEFAULT 300,
+    grace_sec INTEGER NOT NULL DEFAULT 120,
+    last_ping TEXT DEFAULT '',
+    group_id TEXT DEFAULT '',
+    state TEXT NOT NULL DEFAULT 'up',
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
 `
 
 // extra user columns are added via migrate() so existing dbs upgrade.

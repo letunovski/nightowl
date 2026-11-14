@@ -66,7 +66,6 @@ export default function Integrations() {
     <>
       <div className="tb"><b>{(ints.data || []).length} {t("int.title")}</b>
         <button className="btn xs accent" onClick={() => setNw(true)}>{t("int.new")}</button>
-        <a className="btn xs ghost" href="/status" target="_blank" rel="noreferrer">{t("int.status")} ↗</a>
         <span className="muted">{t("int.sub")}</span></div>
       <div className="tblwrap"><table>
         <thead><tr><th>{t("int.name")}</th><th>{t("int.kind")}</th><th>{t("int.token")}</th><th>{t("int.createdAt")}</th><th></th></tr></thead>

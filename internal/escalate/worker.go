@@ -123,6 +123,44 @@ type Worker struct {
 	D        Dispatcher
 	Interval time.Duration
 	Now      func() time.Time
+	// Fire raises an alert for a missed heartbeat; wired to app.Ingest.
+	Fire func(in alerts.Incoming) (*alerts.Group, error)
+}
+
+// checkHeartbeats flips stale checks to down and raises one alert
+// per missed deadline via the wired ingest path.
+func (w *Worker) checkHeartbeats(now time.Time) {
+	if w.Fire == nil {
+		return
+	}
+	hs, err := w.St.Heartbeats()
+	if err != nil {
+		return
+	}
+	for _, h := range hs {
+		if h.State != "up" {
+			continue
+		}
+		last := h.CreatedAt
+		if h.LastPing != nil {
+			last = *h.LastPing
+		}
+		deadline := last.Add(time.Duration(h.IntervalSec+h.GraceSec) * time.Second)
+		if now.Before(deadline) {
+			continue
+		}
+		g, err := w.Fire(alerts.Incoming{
+			Fingerprint: "hb:" + h.ID, Status: "firing",
+			Title:    "heartbeat missed: " + h.Name,
+			Service:  h.Name, Severity: "critical",
+			Labels: map[string]string{"heartbeat": h.Name},
+		})
+		h.State = "down"
+		if err == nil && g != nil {
+			h.GroupID = g.ID
+		}
+		w.St.PutHeartbeat(h)
+	}
 }
 
 func (w *Worker) Run(ctx context.Context) {
@@ -148,6 +186,7 @@ func (w *Worker) Run(ctx context.Context) {
 
 func (w *Worker) Tick(ctx context.Context) error {
 	now := w.Now()
+	w.checkHeartbeats(now)
 	w.drainPending(ctx, now)
 	groups, err := w.St.DueGroups(now)
 	if err != nil {

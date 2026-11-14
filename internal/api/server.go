@@ -37,7 +37,7 @@ func (s *Server) routes() {
 	// public endpoints: login + per-integration token intake
 	m.HandleFunc("POST /api/v0/login", s.login)
 	m.HandleFunc("POST /api/v0/i/{token}", s.tokenIntake)
-	m.HandleFunc("GET /api/v0/public/status", s.publicStatus)
+	m.HandleFunc("/api/v0/hb/{token}", s.hbPing)
 
 	a := http.NewServeMux()
 	a.HandleFunc("GET /api/v0/me", s.me)
@@ -87,6 +87,11 @@ func (s *Server) routes() {
 	a.HandleFunc("POST /api/v0/incidents/{id}/updates", s.addUpdate)
 	a.HandleFunc("GET /api/v0/incidents/{id}/postmortem", s.postmortem)
 	a.HandleFunc("POST /api/v0/incidents/{id}/files", s.uploadFile)
+	a.HandleFunc("GET /api/v0/heartbeats", s.listHeartbeats)
+	a.HandleFunc("POST /api/v0/heartbeats", s.putHeartbeat)
+	a.HandleFunc("GET /api/v0/heartbeats/{id}", s.getHeartbeat)
+	a.HandleFunc("POST /api/v0/heartbeats/{id}", s.putHeartbeat)
+	a.HandleFunc("DELETE /api/v0/heartbeats/{id}", s.deleteHeartbeat)
 	a.HandleFunc("GET /api/v0/files/{id}", s.serveFile)
 	a.HandleFunc("POST /api/v0/alerts", func(w http.ResponseWriter, r *http.Request) { s.ingestGeneric(w, r, "generic") })
 	a.HandleFunc("POST /api/v0/integrations/alertmanager", func(w http.ResponseWriter, r *http.Request) { s.ingestAlertmanager(w, r, "alertmanager") })

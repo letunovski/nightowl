@@ -4,7 +4,7 @@
 
 **nightowl** — self-hosted on-call and incident response. One Go binary + SQLite (or Postgres), AGPL-3.0. Your alerts never leave the box.
 
-Grafana killed OnCall OSS, Atlassian is folding Opsgenie into Jira, and PagerDuty is a subscription you don't own. nightowl is the boring, dependable alternative: schedules, escalations, war rooms, and a status page — on your own hardware.
+Grafana killed OnCall OSS, Atlassian is folding Opsgenie into Jira, and PagerDuty is a subscription you don't own. nightowl is the boring, dependable alternative: schedules, escalations, war rooms, and heartbeat checks — on your own hardware.
 
 [Russian version →](README.ru.md)
 
@@ -35,7 +35,7 @@ want to poke around first?
 - **notification chains** — per-user ordered rules: telegram → wait 90s → voice call → wait → log. Acked or resolved alerts cancel pending steps. Channels: telegram, ntfy, email (SMTP), sms + voice (Twilio), webhook, log.
 - **schedules** — layered rotations (daily/weekly/custom period, rotation order, time-window restrictions) + overrides on top. Calendar shows exactly who's paged when.
 - **war rooms** — every incident gets a deep-linkable side drawer: linked alerts, status flow (investigating → identified → mitigating → monitoring → resolved), commander, and a live chat with file attachments — drop a screenshot, paste a flamegraph, it's stored on your disk.
-- **public status page** — `/status` needs no login: per-service health and open incidents, refreshes itself.
+- **heartbeat checks** — dead-man switches for crons and workers. Services ping `/api/v0/hb/{token}`; silence past interval+grace fires a critical alert. Ping again and it resolves itself.
 - **importers** — Grafana OnCall and Opsgenie JSON exports → users, teams, schedules, policies. Dry-run preview before anything writes.
 - **UI** — dense ops console, five locales (en/ru/zh/es/de), zero native browser controls.
 
@@ -79,7 +79,7 @@ GET  /api/v0/groups             alert queue
 POST /api/v0/groups/{id}/ack    acknowledge
 GET  /api/v0/oncall             who's paged right now
 POST /api/v0/incidents/{id}/files   war-room attachment (multipart)
-GET  /api/v0/public/status      status page data (no auth)
+GET|POST /api/v0/hb/{token}     heartbeat check-in (no auth, token is the secret)
 ```
 
 ## honest limitations
@@ -107,7 +107,7 @@ internal/notify   delivery channels
 internal/schedule rotation engine
 internal/importer oncall + opsgenie importers
 web/ui            the console
-web/status.html   public status page
+web/ui            the console
 ```
 
 ## license

@@ -698,5 +698,124 @@
     "zh": "下载 .md",
     "es": "descargar .md",
     "de": ".md laden"
+  },
+  "hb.count": {
+    "en": "heartbeats",
+    "ru": "хартбиты",
+    "zh": "心跳",
+    "es": "heartbeats",
+    "de": "heartbeats"
+  },
+  "hb.new": {
+    "en": "+ new check",
+    "ru": "+ новый чек",
+    "zh": "+ 新检查",
+    "es": "+ nuevo check",
+    "de": "+ neuer check"
+  },
+  "hb.sub": {
+    "en": "dead-man checks — ping or page",
+    "ru": "dead-man чеки — пингуй или пейдж",
+    "zh": "存活检查——不 ping 就告警",
+    "es": "checks dead-man — ping o alerta",
+    "de": "dead-man checks — ping oder alarm"
+  },
+  "hb.name": {
+    "en": "name",
+    "ru": "название",
+    "zh": "名称",
+    "es": "nombre",
+    "de": "name"
+  },
+  "hb.namePh": {
+    "en": "nightly-backup, api-cron…",
+    "ru": "nightly-backup, api-cron…",
+    "zh": "nightly-backup…",
+    "es": "nightly-backup…",
+    "de": "nightly-backup…"
+  },
+  "hb.state": {
+    "en": "state",
+    "ru": "состояние",
+    "zh": "状态",
+    "es": "estado",
+    "de": "zustand"
+  },
+  "hb.up": {
+    "en": "up",
+    "ru": "жив",
+    "zh": "正常",
+    "es": "activo",
+    "de": "aktiv"
+  },
+  "hb.down": {
+    "en": "down",
+    "ru": "упал",
+    "zh": "宕机",
+    "es": "caído",
+    "de": "down"
+  },
+  "hb.every": {
+    "en": "expected every",
+    "ru": "период",
+    "zh": "周期",
+    "es": "cada",
+    "de": "intervall"
+  },
+  "hb.grace": {
+    "en": "grace",
+    "ru": "допуск",
+    "zh": "宽限",
+    "es": "gracia",
+    "de": "toleranz"
+  },
+  "hb.lastPing": {
+    "en": "last ping",
+    "ru": "последний пинг",
+    "zh": "上次 ping",
+    "es": "último ping",
+    "de": "letzter ping"
+  },
+  "hb.never": {
+    "en": "never",
+    "ru": "никогда",
+    "zh": "从未",
+    "es": "nunca",
+    "de": "nie"
+  },
+  "hb.pingUrl": {
+    "en": "ping url",
+    "ru": "ping url",
+    "zh": "ping 地址",
+    "es": "ping url",
+    "de": "ping url"
+  },
+  "hb.urlCopied": {
+    "en": "ping url copied",
+    "ru": "ping-ссылка скопирована",
+    "zh": "已复制 ping 地址",
+    "es": "url copiada",
+    "de": "ping-url kopiert"
+  },
+  "hb.delQ": {
+    "en": "delete this check?",
+    "ru": "удалить чек?",
+    "zh": "删除该检查？",
+    "es": "¿borrar check?",
+    "de": "check löschen?"
+  },
+  "hb.saved": {
+    "en": "check saved",
+    "ru": "чек сохранён",
+    "zh": "已保存",
+    "es": "guardado",
+    "de": "gespeichert"
+  },
+  "hb.empty": {
+    "en": "no heartbeat checks — add one so silence pages you",
+    "ru": "нет хартбитов — добавь, чтобы тишина пейджила",
+    "zh": "暂无心跳检查",
+    "es": "sin checks",
+    "de": "keine checks"
   }
 }

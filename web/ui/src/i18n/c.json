@@ -390,12 +390,5 @@
     "zh": "uptimerobot",
     "es": "uptimerobot",
     "de": "uptimerobot"
-  },
-  "int.status": {
-    "en": "public status page",
-    "ru": "публичная статус-страница",
-    "zh": "公开状态页",
-    "es": "página de estado pública",
-    "de": "öffentliche statusseite"
   }
 }

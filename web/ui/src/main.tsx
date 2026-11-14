@@ -14,6 +14,7 @@ import Policies from "./pages/Policies";
 import Users from "./pages/Users";
 import Teams from "./pages/Teams";
 import Silences from "./pages/Silences";
+import Heartbeats from "./pages/Heartbeats";
 import Integrations from "./pages/Integrations";
 import Deliveries from "./pages/Deliveries";
 import Reports from "./pages/Reports";
@@ -41,6 +42,7 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
             <Route path="/users" element={<Users />} />
             <Route path="/teams" element={<Teams />} />
             <Route path="/silences" element={<Silences />} />
+            <Route path="/heartbeats" element={<Heartbeats />} />
             <Route path="/integrations" element={<Integrations />} />
             <Route path="/deliveries" element={<Deliveries />} />
             <Route path="/reports" element={<Reports />} />
