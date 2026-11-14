@@ -68,12 +68,14 @@ export default function IncidentDetail() {
             <button className="btn xs accent" onClick={async () => { if (!upd.trim()) return; await post(`/incidents/${id}/updates`, { text: upd }); setUpd(""); refresh(); }}>post</button>
           </div>
           <div className="body">
-            {[...d.data.updates].reverse().map(u => (
-              <div className="tl" key={u.id}>
-                <span className="tl-t mono">{fmtHM(u.created_at)}</span><span className="dot info" />
-                <div><b>{u.author}</b> <span>{u.text}</span></div>
-              </div>))}
-            <div className="tl"><span className="tl-t mono">{fmtHM(inc.created_at)}</span><span className="dot ok" /><div className="muted">incident declared</div></div>
+            <div className="tlist">
+              {[...d.data.updates].reverse().map(u => (
+                <div className="tl" key={u.id}>
+                  <span className="tl-t mono">{fmtHM(u.created_at)}</span><span className="dot info" />
+                  <div><b>{u.author}</b> <span>{u.text}</span></div>
+                </div>))}
+              <div className="tl"><span className="tl-t mono">{fmtHM(inc.created_at)}</span><span className="dot ok" /><div className="muted">incident declared</div></div>
+            </div>
             {!d.data.updates.length && <div className="muted" style={{ marginTop: 4 }}>post updates as the response progresses — this is the audit trail</div>}
           </div>
         </div>

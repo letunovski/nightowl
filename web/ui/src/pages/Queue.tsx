@@ -87,8 +87,8 @@ export default function Queue() {
         </div>
       </div>
       {!list.length ? <div className="empty">queue is clear — nothing is paging right now</div> : (
-        <div className="tblwrap"><table>
-          <thead><tr><th style={{ width: 16 }}></th><th>sev</th><th>alert</th><th>service</th><th className="num"></th><th>age</th><th style={{ width: 280 }}>escalation</th><th></th></tr></thead>
+        <div className="tblwrap"><table className="q-tbl">
+          <thead><tr><th style={{ width: 34 }}></th><th style={{ width: 88 }}>sev</th><th>alert</th><th style={{ width: 130 }}>service</th><th className="num" style={{ width: 36 }}></th><th style={{ width: 84 }}>age</th><th style={{ width: 280 }}>escalation</th><th style={{ width: 226 }}></th></tr></thead>
           <tbody>{list.map((g, i) => {
             const p = pol(g);
             return (

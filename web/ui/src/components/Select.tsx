@@ -7,6 +7,7 @@ export default function Select({ value, options, onChange, placeholder = "select
   placeholder?: string; xs?: boolean; style?: React.CSSProperties;
 }) {
   const [open, setOpen] = useState(false);
+  const [up, setUp] = useState(false);
   const [hi, setHi] = useState(-1);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -19,10 +20,18 @@ export default function Select({ value, options, onChange, placeholder = "select
   }, [open]);
   const cur = options.find(o => o.value === value);
   const pick = (v: string) => { onChange(v); setOpen(false); };
+  const toggle = () => {
+    if (!open && ref.current) {
+      const r = ref.current.getBoundingClientRect();
+      setUp(window.innerHeight - r.bottom < 280 && r.top > 280);
+    }
+    setHi(options.findIndex(o => o.value === value));
+    setOpen(o => !o);
+  };
   return (
-    <div className={"sel" + (open ? " open" : "") + (xs ? " xs" : "")} ref={ref} style={style}>
+    <div className={"vsel" + (open ? " open" : "") + (up ? " up" : "") + (xs ? " xs" : "")} ref={ref} style={style}>
       <button type="button" className="sel-btn" aria-haspopup="listbox" aria-expanded={open}
-        onClick={() => { setHi(options.findIndex(o => o.value === value)); setOpen(o => !o); }}
+        onClick={toggle}
         onKeyDown={e => {
           if (!open) { if (["ArrowDown", "Enter", " "].includes(e.key)) { e.preventDefault(); setOpen(true); } return; }
           if (e.key === "ArrowDown") { e.preventDefault(); setHi(h => Math.min(options.length - 1, h + 1)); }
@@ -44,7 +53,7 @@ export default function Select({ value, options, onChange, placeholder = "select
               {o.value === value && <span className="sel-check">✓</span>}
             </div>
           ))}
-          {!options.length && <div className="sel-it muted">empty</div>}
+          {!options.length && <div className="sel-it muted">nothing here</div>}
         </div>
       )}
     </div>

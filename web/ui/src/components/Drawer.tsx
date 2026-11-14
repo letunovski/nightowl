@@ -4,6 +4,7 @@ import { get, post, del, GroupDetail, Group, Policy, Schedule, Incident } from "
 import { fmtT, age, until, isZero, userColor, uname } from "../util";
 import { toast } from "./Toasts";
 import Select from "./Select";
+import Modal from "./Modal";
 
 const kv = (k: string, v: React.ReactNode) =>
   <div className="kv" key={k}><span>{k}</span><span className="mono">{v}</span></div>;
@@ -46,6 +47,7 @@ export default function Drawer({ id, policies, schedules, close }: {
   const { w, grab, dbl } = useDrawerWidth();
   const [newInc, setNewInc] = useState(false);
   const [newTitle, setNewTitle] = useState("");
+  const [confirmDel, setConfirmDel] = useState(false);
   const grip = (
     <div className="dw-grab" role="separator" aria-orientation="vertical" aria-label="resize drawer"
       onMouseDown={grab} onDoubleClick={dbl} title="drag to resize · double-click to toggle" />
@@ -57,6 +59,12 @@ export default function Drawer({ id, policies, schedules, close }: {
     </div></div></div>);
   const g = d.data.group;
   const pol = policies.find(p => p.id === g.policy_id);
+
+  const createInc = async () => {
+    const ni = await post<Incident>("/incidents", { title: newTitle || g.title });
+    await post(`/incidents/${ni.id}/alerts`, { group_id: id });
+    setNewInc(false); toast("linked to incident"); refresh();
+  };
 
   const act = async (a: string) => {
     if (a === "ack") await post(`/groups/${id}/ack`, { by: "you" });
@@ -71,7 +79,7 @@ export default function Drawer({ id, policies, schedules, close }: {
       <div className="tl" key={"e" + e.id}><span className="tl-t mono">{new Date(e.received_at).toLocaleTimeString("en-GB")}</span>
         <span className={"dot " + (e.status === "firing" ? "firing" : e.status === "resolved" ? "ok" : "info")} />
         <div>alert <b>{e.status}</b> received
-          {!!e.payload && e.payload !== "{}" && <details><summary className="muted mono">payload</summary><pre className="mono">{pretty(e.payload)}</pre></details>}
+          {!!e.payload && e.payload !== "{}" && <Payload p={e.payload} />}
         </div></div>) })),
     ...(d.data.notifications || []).map(n => ({ t: n.sent_at, el: (
       <div className="tl" key={"n" + n.id}><span className="tl-t mono">{new Date(n.sent_at).toLocaleTimeString("en-GB")}</span>
@@ -100,7 +108,7 @@ export default function Drawer({ id, policies, schedules, close }: {
                 { value: "480", label: "8h" }, { value: "1440", label: "24h" }]} />
             <button className="btn xs accent" onClick={() => act("resolve")}>resolve</button>
           </>}
-          {g.status === "resolved" && <button className="btn xs danger" onClick={() => act("delete")}>delete group</button>}
+          {g.status === "resolved" && <button className="btn xs danger" onClick={() => setConfirmDel(true)}>delete group</button>}
           {g.incident_id ? <a className="btn xs ghost" href={"/incidents/" + g.incident_id}>→ incident</a>
             : <Select value="" placeholder="→ incident…" onChange={async v => {
                 if (!v) return;
@@ -112,24 +120,26 @@ export default function Drawer({ id, policies, schedules, close }: {
                   .map(i => ({ value: i.id, label: i.title.slice(0, 34) }))]} />}
         </div>
         {newInc && (
-          <div className="dw-newinc">
-            <input className="in xs" value={newTitle} autoFocus placeholder="incident title"
-              onChange={e => setNewTitle(e.target.value)}
-              onKeyDown={async e => {
-                if (e.key === "Escape") setNewInc(false);
-                if (e.key === "Enter") {
-                  const ni = await post<Incident>("/incidents", { title: newTitle || g.title });
-                  await post(`/incidents/${ni.id}/alerts`, { group_id: id });
-                  setNewInc(false); toast("linked to incident"); refresh();
-                }
-              }} />
-            <button className="btn xs accent" onClick={async () => {
-              const ni = await post<Incident>("/incidents", { title: newTitle || g.title });
-              await post(`/incidents/${ni.id}/alerts`, { group_id: id });
-              setNewInc(false); toast("linked to incident"); refresh();
-            }}>create + link</button>
-            <button className="btn xs ghost" onClick={() => setNewInc(false)}>✕</button>
-          </div>)}
+          <Modal title="declare incident" onClose={() => setNewInc(false)}>
+            <label className="f">title
+              <input className="in" value={newTitle} autoFocus placeholder="what's on fire"
+                onChange={e => setNewTitle(e.target.value)}
+                onKeyDown={e => { if (e.key === "Enter") createInc(); }} /></label>
+            <div className="muted" style={{ fontSize: 11.5 }}>this alert links into the incident's war room</div>
+            <div className="m-foot">
+              <button className="btn xs" onClick={() => setNewInc(false)}>cancel</button>
+              <button className="btn xs accent" onClick={createInc}>declare + link</button>
+            </div>
+          </Modal>)}
+        {confirmDel && (
+          <Modal title="delete alert group?" onClose={() => setConfirmDel(false)} w={340}>
+            <div style={{ fontSize: 12.5, color: "var(--text-2)" }}>
+              the group is removed permanently; notification history stays.</div>
+            <div className="m-foot">
+              <button className="btn xs" onClick={() => setConfirmDel(false)}>cancel</button>
+              <button className="btn xs danger" onClick={() => { setConfirmDel(false); act("delete"); }}>delete</button>
+            </div>
+          </Modal>)}
         <div className="dw-sec"><h4>escalation — {pol ? pol.name : "none"}</h4><Stepper g={g} pol={pol} schedules={schedules} /></div>
         <div className="dw-sec"><h4>detail</h4>
           {kv("id", g.id)}{kv("fingerprint", g.fingerprint.slice(0, 24))}
@@ -143,7 +153,7 @@ export default function Drawer({ id, policies, schedules, close }: {
           <table className="mini"><tbody>{Object.entries(g.labels).map(([k, v]) => <tr key={k}><td className="mono">{k}</td><td className="mono">{v}</td></tr>)}</tbody></table></div>}
         {!!Object.keys(g.annotations || {}).length && <div className="dw-sec"><h4>annotations</h4>
           <table className="mini"><tbody>{Object.entries(g.annotations).map(([k, v]) => <tr key={k}><td className="mono">{k}</td><td>{v}</td></tr>)}</tbody></table></div>}
-        <div className="dw-sec"><h4>timeline</h4>{tl.length ? tl : <div className="muted">no events</div>}</div>
+        <div className="dw-sec"><h4>timeline</h4>{tl.length ? <div className="tlist">{tl}</div> : <div className="muted">no events</div>}</div>
       </div>
     </div>
   );
@@ -169,6 +179,16 @@ function Stepper({ g, pol, schedules }: { g: Group; pol?: Policy; schedules: Sch
         );
       })}
       {exhausted && <div className="step-exh muted" style={{ paddingLeft: 16 }}>policy exhausted</div>}
+    </div>
+  );
+}
+
+function Payload({ p }: { p: unknown }) {
+  const [o, setO] = useState(false);
+  return (
+    <div>
+      <button type="button" className="pl-tgl mono" onClick={() => setO(!o)}>{o ? "▾" : "▸"} payload</button>
+      {o && <pre className="mono">{pretty(p)}</pre>}
     </div>
   );
 }

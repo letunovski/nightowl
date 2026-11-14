@@ -12,7 +12,10 @@ export default function Me() {
   const [p, setP] = useState("");
   const u = me.data?.user;
   const [rules, setRules] = useState<{ delay_seconds: number; channel: string; to?: string }[] | null>(null);
+  const [contact, setContact] = useState<{ email: string; tg: string } | null>(null);
   const rl = rules ?? u?.rules ?? [];
+  const em = contact?.email ?? u?.email ?? "";
+  const tg = contact?.tg ?? u?.telegram_id ?? "";
 
   const myShifts = useQuery({
     queryKey: ["myshifts"],
@@ -31,8 +34,8 @@ export default function Me() {
 
   if (!u) return <div className="spin">loading…</div>;
   const save = async () => {
-    await post("/users", { ...u, rules: rl, password: p || undefined });
-    toast("saved"); setP(""); setRules(null); qc.invalidateQueries();
+    await post("/users", { ...u, email: em, telegram_id: tg, rules: rl, password: p || undefined });
+    toast("saved"); setP(""); setRules(null); setContact(null); qc.invalidateQueries();
   };
 
   return (
@@ -41,8 +44,10 @@ export default function Me() {
         <span className="muted mono">{u.id}</span></div>
       <div className="grid2">
         <div className="panel"><h3>contact & access</h3><div className="body" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-          <div className="kv"><span>email</span><span className="mono">{u.email || "—"}</span></div>
-          <div className="kv"><span>telegram</span><span className="mono">{u.telegram_id || "—"}</span></div>
+          <label className="f">email <input className="in xs" placeholder="you@co" value={em}
+            onChange={e => setContact({ email: e.target.value, tg })} /></label>
+          <label className="f">telegram id <input className="in xs" placeholder="chat id" value={tg}
+            onChange={e => setContact({ email: em, tg: e.target.value })} /></label>
           <label className="f">new password <input className="in xs" type="password" value={p} onChange={e => setP(e.target.value)} placeholder="leave blank to keep" /></label>
         </div></div>
         <div className="panel"><h3>my notification rules</h3><div className="body">

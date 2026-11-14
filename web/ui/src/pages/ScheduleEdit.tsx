@@ -71,7 +71,7 @@ function LayerEd({ l, users, upd, rm }: { l: Layer; users: User[]; upd: (p: Part
 
   return (
     <div className="editor-card">
-      <h4>layer — repeats every
+      <h4>layer — rotation
         <button className="btn xs danger" onClick={rm}>remove</button></h4>
       <div className="frow">
         <label className="f">period
