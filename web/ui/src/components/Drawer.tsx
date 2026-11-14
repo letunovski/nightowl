@@ -5,6 +5,7 @@ import { fmtT, age, until, isZero, userColor, uname } from "../util";
 import { toast } from "./Toasts";
 import Select from "./Select";
 import Modal from "./Modal";
+import { useLang, t } from "../i18n";
 
 const kv = (k: string, v: React.ReactNode) =>
   <div className="kv" key={k}><span>{k}</span><span className="mono">{v}</span></div>;
@@ -45,6 +46,7 @@ export default function Drawer({ id, policies, schedules, close }: {
   const inc = useQuery({ queryKey: ["incidents"], queryFn: () => get<Incident[]>("/incidents"), refetchInterval: 10000 });
   const refresh = () => qc.invalidateQueries();
   const { w, grab, dbl } = useDrawerWidth();
+  useLang();
   const [newInc, setNewInc] = useState(false);
   const [newTitle, setNewTitle] = useState("");
   const [confirmDel, setConfirmDel] = useState(false);
@@ -100,48 +102,46 @@ export default function Drawer({ id, policies, schedules, close }: {
           <button className="btn xs" onClick={close} aria-label="Close">✕</button>
         </div>
         <div className="dw-actions">
-          {g.status === "firing" && <button className="btn xs" onClick={() => act("ack")}>ack</button>}
+          {g.status === "firing" && <button className="btn xs" onClick={() => act("ack")}>{t("a.ack")}</button>}
           {g.status !== "resolved" && <>
-            <Select value="" placeholder="silence…"
+            <Select value="" placeholder={t("a.silence")}
               onChange={v => { if (v) post(`/groups/${id}/silence`, { minutes: +v }).then(refresh); }}
               options={[{ value: "30", label: "30m" }, { value: "60", label: "1h" }, { value: "120", label: "2h" },
                 { value: "480", label: "8h" }, { value: "1440", label: "24h" }]} />
-            <button className="btn xs accent" onClick={() => act("resolve")}>resolve</button>
+            <button className="btn xs accent" onClick={() => act("resolve")}>{t("a.resolve")}</button>
           </>}
           {g.status === "resolved" && <button className="btn xs danger" onClick={() => setConfirmDel(true)}>delete group</button>}
-          {g.incident_id ? <a className="btn xs ghost" href={"/incidents/" + g.incident_id}>→ incident</a>
-            : <Select value="" placeholder="→ incident…" onChange={async v => {
+          {g.incident_id ? <a className="btn xs ghost" href={"/incidents/" + g.incident_id}>{t("a.open")}</a>
+            : <Select value="" placeholder={t("dw.toIncident")} onChange={async v => {
                 if (!v) return;
                 if (v === "__new") { setNewTitle(g.title); setNewInc(true); return; }
                 await post(`/incidents/${v}/alerts`, { group_id: id });
                 toast("linked to incident"); refresh();
-              }} options={[{ value: "__new", label: "+ declare new incident…" },
+              }} options={[{ value: "__new", label: t("dw.newIncident") },
                 ...(inc.data || []).filter(i => i.status !== "resolved")
                   .map(i => ({ value: i.id, label: i.title.slice(0, 34) }))]} />}
         </div>
         {newInc && (
-          <Modal title="declare incident" onClose={() => setNewInc(false)}>
+          <Modal title={t("dw.declare")} onClose={() => setNewInc(false)}>
             <label className="f">title
               <input className="in" value={newTitle} autoFocus placeholder="what's on fire"
                 onChange={e => setNewTitle(e.target.value)}
                 onKeyDown={e => { if (e.key === "Enter") createInc(); }} /></label>
-            <div className="muted" style={{ fontSize: 11.5 }}>this alert links into the incident's war room</div>
             <div className="m-foot">
-              <button className="btn xs" onClick={() => setNewInc(false)}>cancel</button>
-              <button className="btn xs accent" onClick={createInc}>declare + link</button>
+              <button className="btn xs" onClick={() => setNewInc(false)}>{t("a.cancel")}</button>
+              <button className="btn xs accent" onClick={createInc}>{t("dw.declareBtn")}</button>
             </div>
           </Modal>)}
         {confirmDel && (
-          <Modal title="delete alert group?" onClose={() => setConfirmDel(false)} w={340}>
-            <div style={{ fontSize: 12.5, color: "var(--text-2)" }}>
-              the group is removed permanently; notification history stays.</div>
+          <Modal title={t("dw.delQ")} onClose={() => setConfirmDel(false)} w={340}>
+            <div style={{ fontSize: 12.5, color: "var(--text-2)" }}>{t("dw.delBody")}</div>
             <div className="m-foot">
-              <button className="btn xs" onClick={() => setConfirmDel(false)}>cancel</button>
-              <button className="btn xs danger" onClick={() => { setConfirmDel(false); act("delete"); }}>delete</button>
+              <button className="btn xs" onClick={() => setConfirmDel(false)}>{t("a.cancel")}</button>
+              <button className="btn xs danger" onClick={() => { setConfirmDel(false); act("delete"); }}>{t("a.delete")}</button>
             </div>
           </Modal>)}
-        <div className="dw-sec"><h4>escalation — {pol ? pol.name : "none"}</h4><Stepper g={g} pol={pol} schedules={schedules} /></div>
-        <div className="dw-sec"><h4>detail</h4>
+        <div className="dw-sec"><h4>{t("dw.escalation")} — {pol ? pol.name : "none"}</h4><Stepper g={g} pol={pol} schedules={schedules} /></div>
+        <div className="dw-sec"><h4>{t("dw.detail")}</h4>
           {kv("id", g.id)}{kv("fingerprint", g.fingerprint.slice(0, 24))}
           {kv("service", g.service || "—")}{kv("status", g.status)}
           {kv("alerts", "×" + g.alert_count)}{kv("created", fmtT(g.created_at))}
@@ -149,11 +149,11 @@ export default function Drawer({ id, policies, schedules, close }: {
           {g.acked_by && kv("acked by", g.acked_by)}
           {g.silenced_until && new Date(g.silenced_until) > new Date() && kv("silenced until", fmtT(g.silenced_until))}
         </div>
-        {!!Object.keys(g.labels || {}).length && <div className="dw-sec"><h4>labels</h4>
+        {!!Object.keys(g.labels || {}).length && <div className="dw-sec"><h4>{t("dw.labels")}</h4>
           <table className="mini"><tbody>{Object.entries(g.labels).map(([k, v]) => <tr key={k}><td className="mono">{k}</td><td className="mono">{v}</td></tr>)}</tbody></table></div>}
-        {!!Object.keys(g.annotations || {}).length && <div className="dw-sec"><h4>annotations</h4>
+        {!!Object.keys(g.annotations || {}).length && <div className="dw-sec"><h4>{t("dw.annotations")}</h4>
           <table className="mini"><tbody>{Object.entries(g.annotations).map(([k, v]) => <tr key={k}><td className="mono">{k}</td><td>{v}</td></tr>)}</tbody></table></div>}
-        <div className="dw-sec"><h4>timeline</h4>{tl.length ? <div className="tlist">{tl}</div> : <div className="muted">no events</div>}</div>
+        <div className="dw-sec"><h4>{t("dw.timeline")}</h4>{tl.length ? <div className="tlist">{tl}</div> : <div className="muted">no events</div>}</div>
       </div>
     </div>
   );

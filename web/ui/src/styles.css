@@ -172,6 +172,10 @@ label.f { display: flex; flex-direction: column; gap: 4px; font: 600 10px var(--
 .sel-it-l { flex: 1; overflow: hidden; text-overflow: ellipsis; }
 .sel-check { font-size: 10px; color: var(--accent-text); }
 
+.langsw { display: flex; border: 1px solid var(--line-2); border-radius: 6px; overflow: hidden; }
+.langsw button { background: none; border: 0; padding: 4px 8px; font: 600 10px var(--font-ui); color: var(--text-3); cursor: pointer; letter-spacing: 0.04em; }
+.langsw button.on { background: var(--accent-tint); color: var(--accent-text); }
+
 /* modal */
 .m-scrim { position: fixed; inset: 0; z-index: 80; display: flex; align-items: center; justify-content: center;
   background: oklch(0% 0 0 / 0.45); backdrop-filter: blur(3px);
@@ -315,7 +319,8 @@ table.mini td:last-child { color: var(--text-2); word-break: break-all; }
 .week h4 { font: 500 13px var(--font-ui); color: var(--text-2); margin: 0 0 8px; }
 .calnav { display: flex; align-items: center; gap: 8px; }
 .cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; position: relative; }
-.calcol { background: var(--raised); border: 1px solid var(--line); border-radius: 7px; min-height: 100px; padding: 4px; position: relative; }
+.calcol { background: var(--raised); border: 1px solid var(--line); border-radius: 7px; min-height: 100px; padding: 4px; position: relative; cursor: pointer; transition: border-color var(--motion-fast); }
+.calcol:hover { border-color: var(--line-3); }
 .calcol.today { border-color: oklch(66% 0.19 287 / 0.55); background: oklch(66% 0.19 287 / 0.045); }
 .calcol.dim { opacity: 0.4; }
 .calh { font: 600 10px var(--font-ui); color: var(--text-3); letter-spacing: 0.07em; text-transform: uppercase; padding: 3px 5px 7px; }
@@ -326,6 +331,9 @@ table.mini td:last-child { color: var(--text-2); word-break: break-all; }
   display: flex; flex-direction: column; gap: 1px;
 }
 .blk.ovr { border-left-style: dashed; background: oklch(66% 0.19 287 / 0.09); }
+.ovrtag { font: 600 8px var(--font-ui); color: var(--accent-text); letter-spacing: 0.06em; text-transform: uppercase;
+  background: var(--accent-tint); border-radius: 3px; padding: 1px 3px; margin-left: 4px; vertical-align: 1px; }
+.ovrsw { border: 1.5px dashed var(--accent); background: transparent !important; }
 .blk-u { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .blk-t { color: var(--text-3); font-size: 9.5px; }
 .legend { display: flex; gap: 16px; margin-top: 10px; flex-wrap: wrap; align-items: center; }

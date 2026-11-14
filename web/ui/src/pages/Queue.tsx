@@ -3,6 +3,7 @@ import { Group, Policy, Schedule, Stats, useList, post, del } from "../api";
 import { age, until, isZero, fmtSecs } from "../util";
 import Drawer from "../components/Drawer";
 import { toast } from "../components/Toasts";
+import { useLang, t } from "../i18n";
 
 const sil = (g: Group) => g.silenced_until && new Date(g.silenced_until) > new Date();
 
@@ -15,6 +16,7 @@ export default function Queue() {
   const [q, setQ] = useState("");
   const [detail, setDetail] = useState<string | null>(null);
   const [sel, setSel] = useState(0);
+  useLang();
 
   const gs = groups.data || [];
   const open = gs.filter(g => g.status !== "resolved");
@@ -73,20 +75,20 @@ export default function Queue() {
     <>
       <div className="qhead">
         <div className="stats">
-          {chip("open", open.filter(g => !silenced.includes(g)).length, "info", "open")}
-          {chip("firing", gs.filter(g => g.status === "firing").length, "firing", "firing")}
-          {chip("acked", gs.filter(g => g.status === "acked").length, "acked", "acked")}
-          {chip("silenced", silenced.length, "muted", "silenced")}
-          {chip("resolved", gs.filter(g => g.status === "resolved").length, "ok", "resolved")}
-          {chip("all", gs.length, "info", "all")}
+          {chip("open", open.filter(g => !silenced.includes(g)).length, "info", t("q.open"))}
+          {chip("firing", gs.filter(g => g.status === "firing").length, "firing", t("q.firing"))}
+          {chip("acked", gs.filter(g => g.status === "acked").length, "acked", t("q.acked"))}
+          {chip("silenced", silenced.length, "muted", t("q.silenced"))}
+          {chip("resolved", gs.filter(g => g.status === "resolved").length, "ok", t("q.resolved"))}
+          {chip("all", gs.length, "info", t("q.all"))}
         </div>
         <div className="qmeta">
           <span className="muted">mtta <b className="mono">{fmtSecs(stats.data?.mtta_seconds)}</b></span>
           <span className="muted">mttr <b className="mono">{fmtSecs(stats.data?.mttr_seconds)}</b></span>
-          <input className="in qin" type="search" placeholder="filter title / service / id" value={q} onChange={e => setQ(e.target.value)} aria-label="Filter alerts" />
+          <input className="in qin" type="search" placeholder={t("q.filter")} value={q} onChange={e => setQ(e.target.value)} aria-label="Filter alerts" />
         </div>
       </div>
-      {!list.length ? <div className="empty">queue is clear — nothing is paging right now</div> : (
+      {!list.length ? <div className="empty">{t("q.clear")}</div> : (
         <div className="tblwrap"><table className="q-tbl">
           <thead><tr><th style={{ width: 34 }}></th><th style={{ width: 88 }}>sev</th><th>alert</th><th style={{ width: 130 }}>service</th><th className="num" style={{ width: 36 }}></th><th style={{ width: 84 }}>age</th><th style={{ width: 280 }}>escalation</th><th style={{ width: 226 }}></th></tr></thead>
           <tbody>{list.map((g, i) => {
@@ -104,10 +106,10 @@ export default function Queue() {
                     <i key={j} className={g.status === "resolved" || j < g.step_index ? "done" : "" + (isZero(g.step_due_at) && g.status === "firing" ? " exh" : "")} />)}
                   </div></td>
                 <td onClick={e => e.stopPropagation()}><div className="row-actions">
-                  {g.status === "firing" && <button className="btn xs" onClick={() => act("ack", g.id)}>ack</button>}
+                  {g.status === "firing" && <button className="btn xs" onClick={() => act("ack", g.id)}>{t("a.ack")}</button>}
                   {g.status !== "resolved" && <>
-                    <button className="btn xs" onClick={() => act("silence", g.id)}>silence</button>
-                    <button className="btn xs accent" onClick={() => act("resolve", g.id)}>resolve</button></>}
+                    <button className="btn xs" onClick={() => act("silence", g.id)}>{t("a.silence")}</button>
+                    <button className="btn xs accent" onClick={() => act("resolve", g.id)}>{t("a.resolve")}</button></>}
                   {g.status === "resolved" && <button className="btn xs danger" onClick={async () => { await del(`/groups/${g.id}`); groups.refetch(); }}>del</button>}
                 </div></td>
               </tr>
