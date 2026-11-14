@@ -32,6 +32,7 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
             <Route path="/queue" element={<Queue />} />
             <Route path="/oncall" element={<OnCall />} />
             <Route path="/incidents" element={<Incidents />} />
+            <Route path="/incidents/:id" element={<Incidents />} />
             <Route path="/me" element={<Me />} />
             <Route path="/schedules" element={<Schedules />} />
             <Route path="/schedules/:id" element={<Schedules />} />

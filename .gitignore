@@ -13,3 +13,4 @@ nightowl.db*
 .taste-skill/
 *.db-shm
 *.db-wal
+files/

@@ -504,3 +504,17 @@ tr.row:hover .row-actions { opacity: 1; }
 .edit-body .steped { padding: 11px 13px; }
 .edit-body label.f { font-size: 10.5px; }
 .edit-body .in { font-size: 13px; }
+
+/* war-room chat */
+.chat-box { border: 1px dashed transparent; border-radius: 8px; margin-bottom: 10px; }
+.chat-box.dropping { border-color: var(--accent); background: var(--accent-tint); }
+.chat-input { display: flex; gap: 8px; }
+.atch-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.atch { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--text-2);
+  background: var(--sunken); border: 1px solid var(--line-2); border-radius: 6px; padding: 3px 8px;
+  text-decoration: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.atch:hover { border-color: var(--line-3); color: var(--text); }
+.atch button { padding: 0; border: 0; background: none; color: var(--text-3); cursor: pointer; font-size: 10px; }
+.atch button:hover { color: var(--firing); }
+.atch-img { display: block; max-width: 240px; max-height: 160px; border-radius: 8px; margin-top: 6px;
+  border: 1px solid var(--line-2); }

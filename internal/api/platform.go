@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strings"
 	"time"
 
 	"golang.org/x/crypto/bcrypt"
@@ -178,11 +179,200 @@ func (s *Server) tokenIntake(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch i.Kind {
-	case "alertmanager", "grafana":
+	case "alertmanager", "grafana", "prometheus":
 		s.ingestAlertmanager(w, r, i.Name)
+	case "datadog":
+		s.ingestDatadog(w, r, i.Name)
+	case "pagerduty":
+		s.ingestPagerDuty(w, r, i.Name)
+	case "zabbix":
+		s.ingestZabbix(w, r, i.Name)
+	case "uptimekuma", "uptimerobot":
+		s.ingestUptimeKuma(w, r, i.Name)
 	default:
 		s.ingestGeneric(w, r, i.Name)
 	}
+}
+
+// --- source adapters: each maps a vendor webhook payload to alerts.Incoming ---
+
+// Datadog monitor webhook.
+func (s *Server) ingestDatadog(w http.ResponseWriter, r *http.Request, source string) {
+	var p struct {
+		Title      string `json:"title"`
+		Body       string `json:"body"`
+		Tags       string `json:"tags"`
+		AlertType  string `json:"alert_type"`   // error|warning|success|info
+		AlertID    string `json:"alert_id"`
+		EventID    string `json:"event_id"`
+		EventTitle string `json:"event_title"`
+		OrgName    string `json:"org_name"`
+		Hostname   string `json:"hostname"`
+		Transition string `json:"alert_transition"` // Triggered|Recovered|No Data|Re-Triggered
+	}
+	if err := json.NewDecoder(r.Body).Decode(&p); err != nil {
+		writeErr(w, 400, err)
+		return
+	}
+	sev := map[string]string{"error": "critical", "warning": "warning", "info": "info", "success": "info"}[p.AlertType]
+	status := "firing"
+	if p.AlertType == "success" || p.Transition == "Recovered" {
+		status = "resolved"
+	}
+	title := p.Title
+	if title == "" {
+		title = p.EventTitle
+	}
+	svc := ""
+	for _, tag := range strings.Split(p.Tags, ",") {
+		if k, v, ok := strings.Cut(tag, ":"); ok && k == "service" {
+			svc = v
+		}
+	}
+	if svc == "" {
+		svc = p.Hostname
+	}
+	fp := p.AlertID
+	if fp == "" {
+		fp = p.EventID
+	}
+	in := alerts.Incoming{
+		Fingerprint: fp, Status: status, Title: title, Service: svc,
+		Severity: sev, Source: source,
+		Annotations: map[string]string{"body": p.Body},
+	}
+	s.ingest(w, in)
+}
+
+// PagerDuty Events API v2 / generic webhook.
+func (s *Server) ingestPagerDuty(w http.ResponseWriter, r *http.Request, source string) {
+	var p struct {
+		Event struct {
+			Action   string `json:"event_action"` // trigger|acknowledge|resolve
+			DedupKey string `json:"dedup_key"`
+			Payload  struct {
+				Summary       string            `json:"summary"`
+				Source        string            `json:"source"`
+				Severity      string            `json:"severity"` // critical|error|warning|info
+				Component     string            `json:"component"`
+				Group         string            `json:"group"`
+				CustomDetails map[string]any    `json:"custom_details"`
+			} `json:"payload"`
+		} `json:"event"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&p); err != nil {
+		writeErr(w, 400, err)
+		return
+	}
+	status := map[string]string{"resolve": "resolved", "acknowledge": "firing", "trigger": "firing"}[p.Event.Action]
+	if status == "" {
+		status = "firing"
+	}
+	sev := map[string]string{"error": "critical", "critical": "critical", "warning": "warning", "info": "info"}[p.Event.Payload.Severity]
+	svc := p.Event.Payload.Component
+	if svc == "" {
+		svc = p.Event.Payload.Group
+	}
+	if svc == "" {
+		svc = p.Event.Payload.Source
+	}
+	details, _ := json.Marshal(p.Event.Payload.CustomDetails)
+	in := alerts.Incoming{
+		Fingerprint: p.Event.DedupKey, Status: status,
+		Title: p.Event.Payload.Summary, Service: svc, Severity: sev, Source: source,
+		Annotations: map[string]string{"details": string(details)},
+	}
+	s.ingest(w, in)
+}
+
+// Zabbix problem webhook (JSON media type).
+func (s *Server) ingestZabbix(w http.ResponseWriter, r *http.Request, source string) {
+	var p map[string]any
+	if err := json.NewDecoder(r.Body).Decode(&p); err != nil {
+		writeErr(w, 400, err)
+		return
+	}
+	str := func(keys ...string) string {
+		for _, k := range keys {
+			if v, ok := p[k].(string); ok && v != "" {
+				return v
+			}
+		}
+		return ""
+	}
+	rawSev := strings.ToLower(str("severity", "event_severity", "trigger_severity"))
+	sev := map[string]string{"disaster": "critical", "high": "critical", "average": "warning", "warning": "warning", "information": "info", "info": "info", "not classified": "info"}[rawSev]
+	if sev == "" {
+		sev = "warning"
+	}
+	rawStatus := strings.ToUpper(str("status", "event_value", "event_status"))
+	status := "firing"
+	if rawStatus == "OK" || rawStatus == "RESOLVED" || rawStatus == "0" {
+		status = "resolved"
+	}
+	title := str("subject", "name", "event_name", "title", "alert_subject")
+	in := alerts.Incoming{
+		Fingerprint: str("event_id", "trigger_id", "problem_id"),
+		Status:      status, Title: title,
+		Service:  str("host", "host_name", "hostid"),
+		Severity: sev, Source: source,
+		Annotations: map[string]string{"message": str("message", "alert_message", "description")},
+	}
+	s.ingest(w, in)
+}
+
+// Uptime Kuma / UptimeRobot style monitor webhook.
+func (s *Server) ingestUptimeKuma(w http.ResponseWriter, r *http.Request, source string) {
+	var p struct {
+		Heartbeat *struct {
+			Status int    `json:"status"` // 0=down 1=up
+			Msg    string `json:"msg"`
+		} `json:"heartbeat"`
+		Monitor *struct {
+			Name string `json:"name"`
+			URL  string `json:"url"`
+		} `json:"monitor"`
+		Msg       string `json:"msg"`
+		Title     string `json:"title"`
+		Status    string `json:"status"`    // uptimerobot sends up/down strings sometimes
+		MonitorID string `json:"monitorID"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&p); err != nil {
+		writeErr(w, 400, err)
+		return
+	}
+	down := true
+	if p.Heartbeat != nil {
+		down = p.Heartbeat.Status != 1
+	} else if strings.EqualFold(p.Status, "up") {
+		down = false
+	}
+	name, url := "", ""
+	if p.Monitor != nil {
+		name, url = p.Monitor.Name, p.Monitor.URL
+	}
+	if name == "" {
+		name = p.Title
+	}
+	status := "firing"
+	if !down {
+		status = "resolved"
+	}
+	msg := p.Msg
+	if p.Heartbeat != nil && p.Heartbeat.Msg != "" {
+		msg = p.Heartbeat.Msg
+	}
+	fp := p.MonitorID
+	if fp == "" {
+		fp = name
+	}
+	in := alerts.Incoming{
+		Fingerprint: "monitor:" + fp, Status: status,
+		Title: name + " is " + map[bool]string{true: "down", false: "up"}[down],
+		Service: url, Severity: "critical", Source: source,
+		Annotations: map[string]string{"message": msg},
+	}
+	s.ingest(w, in)
 }
 
 // --- import ---

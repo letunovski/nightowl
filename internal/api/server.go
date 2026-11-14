@@ -16,9 +16,10 @@ import (
 )
 
 type Server struct {
-	St  *store.Store
-	Mux *http.ServeMux
-	Now func() time.Time
+	St       *store.Store
+	Mux      *http.ServeMux
+	Now      func() time.Time
+	FilesDir string
 }
 
 func New(st *store.Store) *Server {
@@ -36,6 +37,7 @@ func (s *Server) routes() {
 	// public endpoints: login + per-integration token intake
 	m.HandleFunc("POST /api/v0/login", s.login)
 	m.HandleFunc("POST /api/v0/i/{token}", s.tokenIntake)
+	m.HandleFunc("GET /api/v0/public/status", s.publicStatus)
 
 	a := http.NewServeMux()
 	a.HandleFunc("GET /api/v0/me", s.me)
@@ -83,6 +85,8 @@ func (s *Server) routes() {
 	a.HandleFunc("POST /api/v0/incidents/{id}/alerts", s.linkAlert)
 	a.HandleFunc("DELETE /api/v0/incidents/{id}/alerts/{gid}", s.unlinkAlert)
 	a.HandleFunc("POST /api/v0/incidents/{id}/updates", s.addUpdate)
+	a.HandleFunc("POST /api/v0/incidents/{id}/files", s.uploadFile)
+	a.HandleFunc("GET /api/v0/files/{id}", s.serveFile)
 	a.HandleFunc("POST /api/v0/alerts", func(w http.ResponseWriter, r *http.Request) { s.ingestGeneric(w, r, "generic") })
 	a.HandleFunc("POST /api/v0/integrations/alertmanager", func(w http.ResponseWriter, r *http.Request) { s.ingestAlertmanager(w, r, "alertmanager") })
 

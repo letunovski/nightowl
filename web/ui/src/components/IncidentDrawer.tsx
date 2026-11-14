@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { get, post, del, IncidentDetail as T, Group, useList } from "../api";
+import { useRef, useState } from "react";
+import { get, post, del, uploadFile, Attachment, IncidentDetail as T, Group, useList } from "../api";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { fmtT, fmtHM, age } from "../util";
 import { toast } from "./Toasts";
@@ -27,6 +27,10 @@ export default function IncidentDrawer({ id, close, onAlert }: { id: string; clo
   const depth = useDrawerEsc(close);
   useLang();
   const [upd, setUpd] = useState("");
+  const [pending, setPending] = useState<Attachment[]>([]);
+  const [uploading, setUploading] = useState(false);
+  const [dropping, setDropping] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
   const [confirmRes, setConfirmRes] = useState(false);
   const refresh = () => qc.invalidateQueries();
   const doStatus = async (st: string) => { await post(`/incidents/${id}`, { status: st }); refresh(); };
@@ -34,10 +38,30 @@ export default function IncidentDrawer({ id, close, onAlert }: { id: string; clo
     if (st === "resolved" && (d.data?.groups || []).some(g => g.status === "firing")) setConfirmRes(true);
     else doStatus(st);
   };
+  const addFiles = async (fs: FileList | File[] | null) => {
+    if (!fs?.length) return;
+    setUploading(true);
+    try {
+      for (const f of Array.from(fs)) {
+        const a = await uploadFile(id, f);
+        setPending(p => [...p, a]);
+      }
+    } catch (e) { toast(String(e), true); }
+    setUploading(false);
+  };
   const postUpd = async () => {
-    if (!upd.trim()) return;
-    await post(`/incidents/${id}/updates`, { text: upd, author: me.data?.user?.name || "you" });
-    setUpd(""); refresh();
+    if (!upd.trim() && !pending.length) return;
+    await post(`/incidents/${id}/updates`, { text: upd, author: me.data?.user?.name || "you", attachments: pending });
+    setUpd(""); setPending([]); refresh();
+  };
+  const copyLink = () => {
+    navigator.clipboard.writeText(location.origin + "/incidents/" + id);
+    toast(t("incd.linkCopied"));
+  };
+  const takeCommand = async () => {
+    const n = me.data?.user?.name;
+    if (!n) return;
+    await post(`/incidents/${id}`, { commander: n }); toast(t("incd.tookCmd")); refresh();
   };
   const grip = (
     <div className="dw-grab" role="separator" aria-orientation="vertical" aria-label={t("dw.grabAria")}
@@ -63,6 +87,7 @@ export default function IncidentDrawer({ id, close, onAlert }: { id: string; clo
           <span className={"sev " + (STATUS[inc.status]?.cls || "info")}>{STATUS[inc.status] ? t(`incd.st.${inc.status}`) : inc.status}</span>
           <span className="dw-title">{inc.title}</span>
           {depth > 0 && <span className="dw-depth mono" title={t("dw.stacked")}>▤{depth + 1}</span>}
+          <button className="btn xs ghost" onClick={copyLink} title={t("incd.copyLink")}>⛓</button>
           <button className="btn xs" onClick={close} aria-label={t("a.close")}>✕</button>
         </div>
         <div className="dw-actions" style={{ flexWrap: "wrap", rowGap: 6 }}>
@@ -74,7 +99,10 @@ export default function IncidentDrawer({ id, close, onAlert }: { id: string; clo
         </div>
         <div className="dw-sec"><h4>{t("dw.detail")}</h4>
           <div className="kv"><span>id</span><span className="mono">{inc.id.slice(0, 14)}</span></div>
-          <div className="kv"><span>{t("dw.commander")}</span><span className="mono">{inc.commander || t("incd.unassigned")}</span></div>
+          <div className="kv"><span>{t("dw.commander")}</span><span className="mono">{inc.commander || t("incd.unassigned")}
+            {inc.commander !== me.data?.user?.name &&
+              <button className="btn xs ghost" style={{ marginLeft: 8, fontSize: 10.5 }}
+                onClick={takeCommand}>{t("incd.takeCmd")}</button>}</span></div>
           <div className="kv"><span>{t("incd.opened")}</span><span className="mono">{fmtT(inc.created_at)}</span></div>
           <div className="kv"><span>{t("inc.age")}</span><span className="mono">{age(inc.created_at)}</span></div>
           {inc.resolved_at && <div className="kv"><span>{t("q.resolved")}</span><span className="mono">{fmtT(inc.resolved_at)}</span></div>}
@@ -100,17 +128,35 @@ export default function IncidentDrawer({ id, close, onAlert }: { id: string; clo
           </div>
         </div>
         <div className="dw-sec"><h4>{t("incd.updates")}</h4>
-          <div style={{ display: "flex", gap: 8, marginBottom: 10 }}>
-            <input className="in" style={{ flex: 1 }} placeholder={t("dw.updPh")} value={upd}
-              onChange={e => setUpd(e.target.value)}
-              onKeyDown={e => { if (e.key === "Enter") postUpd(); }} />
-            <button className="btn xs accent" onClick={postUpd}>{t("dw.post")}</button>
+          <div className={"chat-box" + (dropping ? " dropping" : "")}
+            onDragOver={e => { e.preventDefault(); setDropping(true); }}
+            onDragLeave={() => setDropping(false)}
+            onDrop={e => { e.preventDefault(); setDropping(false); addFiles(e.dataTransfer.files); }}>
+            <div className="chat-input">
+              <input className="in" style={{ flex: 1 }} placeholder={t("dw.updPh")} value={upd}
+                onChange={e => setUpd(e.target.value)}
+                onPaste={e => { if (e.clipboardData.files.length) { e.preventDefault(); addFiles(e.clipboardData.files); } }}
+                onKeyDown={e => { if (e.key === "Enter") postUpd(); }} />
+              <input ref={fileRef} type="file" multiple hidden onChange={e => { addFiles(e.target.files); e.target.value = ""; }} />
+              <button className="btn xs" onClick={() => fileRef.current?.click()} title={t("incd.attach")} aria-label={t("incd.attach")}>📎</button>
+              <button className="btn xs accent" onClick={postUpd} disabled={uploading}>{uploading ? "…" : t("dw.post")}</button>
+            </div>
+            {pending.length > 0 && (
+              <div className="atch-row">{pending.map(a => (
+                <span className="atch" key={a.id}>{a.name}
+                  <button onClick={() => setPending(p => p.filter(x => x.id !== a.id))} aria-label={t("a.remove")}>✕</button>
+                </span>))}</div>)}
           </div>
           <div className="tlist">
             {[...d.data.updates].reverse().map(u => (
               <div className="tl" key={u.id}>
                 <span className="tl-t mono">{fmtHM(u.created_at)}</span><span className="dot info" />
-                <div><b>{u.author}</b> <span>{u.text}</span></div>
+                <div><b>{u.author}</b> <span>{u.text}</span>
+                  {(u.attachments || []).map(a => a.mime.startsWith("image/")
+                    ? <a key={a.id} href={"/api/v0/files/" + a.id} target="_blank" rel="noreferrer">
+                        <img className="atch-img" src={"/api/v0/files/" + a.id} alt={a.name} loading="lazy" /></a>
+                    : <a key={a.id} className="atch" href={"/api/v0/files/" + a.id} download>{a.name} · {Math.round(a.size / 1024)}k</a>)}
+                </div>
               </div>))}
             <div className="tl"><span className="tl-t mono">{fmtHM(inc.created_at)}</span><span className="dot ok" />
               <div className="muted">{t("inc.declared")}</div></div>

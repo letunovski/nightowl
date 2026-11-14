@@ -30,7 +30,8 @@ export type GroupDetail = { group: Group; events: Ev[]; notifications: NotifyAtt
 export type Ev = { id: string; status: string; payload: unknown; received_at: string };
 export type Oncall = { schedule_id: string; schedule_name: string; user: string; next_handoff: string };
 export type Incident = { id: string; title: string; status: string; commander: string; created_at: string; resolved_at?: string };
-export type IncidentUpdate = { id: number; incident_id: string; author: string; text: string; created_at: string };
+export type Attachment = { id: string; name: string; mime: string; size: number };
+export type IncidentUpdate = { id: number; incident_id: string; author: string; text: string; attachments?: Attachment[]; created_at: string };
 export type IncidentDetail = { incident: Incident; groups: Group[]; updates: IncidentUpdate[] };
 export type Stats = { firing: number; acked: number; resolved: number; silenced: number; mtta_seconds?: number; mttr_seconds?: number };
 export type Report = { services: Record<string, Record<string, number>>; days: Record<string, number>; groups_total: number; mtta_seconds?: number; mttr_seconds?: number };
@@ -73,3 +74,12 @@ export const fireTest = () =>
     severity: Math.random() > 0.5 ? "critical" : "warning",
     labels: { alertname: "SyntheticAlert" },
   });
+
+// upload one war-room attachment; returns its stored meta
+export async function uploadFile(incidentId: string, file: File): Promise<Attachment> {
+  const fd = new FormData();
+  fd.append("file", file);
+  const r = await fetch(`/api/v0/incidents/${incidentId}/files`, { method: "POST", body: fd });
+  if (!r.ok) throw new Error(await r.text());
+  return r.json();
+}

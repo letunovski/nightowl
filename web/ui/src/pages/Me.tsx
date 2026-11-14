@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { get, post, User, Schedule, Shift, useList } from "../api";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { fmtT, fmtHM } from "../util";
+import { fmtHM } from "../util";
 import { toast } from "../components/Toasts";
 import Select from "../components/Select";
 import { useLang, setLang, t, Lang, LANGS, LANG_NAME } from "../i18n";
@@ -83,7 +83,7 @@ export default function Me() {
               <span className="mono">{wd(x.sh.start)} {fmtHM(x.sh.start)} → {wd(x.sh.end)} {fmtHM(x.sh.end)}</span></div>))}
           {!myShifts.data?.length && <div className="muted">{t("me.noShifts")}</div>}
         </div></div>
-      <div className="muted" style={{ fontSize: 10.5, marginTop: 16 }}>nightowl · self-hosted · {fmtT(u.id ? new Date().toISOString() : "")}</div>
+
     </>
   );
 }

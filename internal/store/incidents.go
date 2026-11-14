@@ -1,6 +1,7 @@
 package store
 
 import (
+	"encoding/json"
 	"time"
 
 	"github.com/nightowl-sh/nightowl/internal/alerts"
@@ -15,11 +16,30 @@ type Incident struct {
 	ResolvedAt *time.Time `json:"resolved_at,omitempty"`
 }
 
+type Attachment struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	MIME string `json:"mime"`
+	Size int64  `json:"size"`
+}
+
 type IncidentUpdate struct {
-	ID         int64     `json:"id"`
+	ID          int64        `json:"id"`
+	IncidentID  string       `json:"incident_id"`
+	Author      string       `json:"author"`
+	Text        string       `json:"text"`
+	Attachments []Attachment `json:"attachments,omitempty"`
+	CreatedAt   time.Time    `json:"created_at"`
+}
+
+// File is a war-room attachment stored under Server.FilesDir.
+type File struct {
+	ID         string    `json:"id"`
 	IncidentID string    `json:"incident_id"`
-	Author     string    `json:"author"`
-	Text       string    `json:"text"`
+	Name       string    `json:"name"`
+	MIME       string    `json:"mime"`
+	Size       int64     `json:"size"`
+	Path       string    `json:"-"`
 	CreatedAt  time.Time `json:"created_at"`
 }
 
@@ -75,12 +95,14 @@ func (s *Store) IncidentGroups(incidentID string) ([]alerts.Group, error) {
 }
 
 func (s *Store) AddUpdate(u IncidentUpdate) error {
-	_, err := s.exec(`INSERT INTO incident_updates(incident_id,author,text) VALUES(?,?,?)`, u.IncidentID, u.Author, u.Text)
+	at, _ := json.Marshal(u.Attachments)
+	_, err := s.exec(`INSERT INTO incident_updates(incident_id,author,text,attachments) VALUES(?,?,?,?)`,
+		u.IncidentID, u.Author, u.Text, string(at))
 	return err
 }
 
 func (s *Store) IncidentUpdates(incidentID string) ([]IncidentUpdate, error) {
-	rows, err := s.query(`SELECT id,incident_id,author,text,created_at FROM incident_updates WHERE incident_id=? ORDER BY id`, incidentID)
+	rows, err := s.query(`SELECT id,incident_id,author,text,COALESCE(attachments,'[]'),created_at FROM incident_updates WHERE incident_id=? ORDER BY id`, incidentID)
 	if err != nil {
 		return nil, err
 	}
@@ -88,11 +110,12 @@ func (s *Store) IncidentUpdates(incidentID string) ([]IncidentUpdate, error) {
 	out := []IncidentUpdate{}
 	for rows.Next() {
 		var u IncidentUpdate
-		var c string
-		if err := rows.Scan(&u.ID, &u.IncidentID, &u.Author, &u.Text, &c); err != nil {
+		var c, at string
+		if err := rows.Scan(&u.ID, &u.IncidentID, &u.Author, &u.Text, &at, &c); err != nil {
 			return nil, err
 		}
 		u.CreatedAt = deref(parseTS(c))
+		json.Unmarshal([]byte(at), &u.Attachments)
 		out = append(out, u)
 	}
 	return out, rows.Err()
@@ -111,4 +134,17 @@ func scanIncidents(rows rowScanner) ([]Incident, error) {
 		out = append(out, i)
 	}
 	return out, rows.Err()
+}
+
+func (s *Store) PutFile(f File) error {
+	_, err := s.exec(`INSERT INTO files(id,incident_id,name,mime,size,path) VALUES(?,?,?,?,?,?)`,
+		f.ID, f.IncidentID, f.Name, f.MIME, f.Size, f.Path)
+	return err
+}
+
+func (s *Store) File(id string) (File, error) {
+	var f File
+	err := s.queryRow(`SELECT id,incident_id,name,mime,size,path FROM files WHERE id=?`, id).
+		Scan(&f.ID, &f.IncidentID, &f.Name, &f.MIME, &f.Size, &f.Path)
+	return f, err
 }

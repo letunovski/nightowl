@@ -1,66 +1,115 @@
-# nightowl
+<p align="center">
+  <img src="docs/banner.png" alt="nightowl" width="100%">
+</p>
 
-self-hosted on-call: schedules, escalations, alert routing. the tool that
-wakes the right person at 3am — and can prove it.
+**nightowl** — self-hosted on-call and incident response. One Go binary + SQLite (or Postgres), AGPL-3.0. Your alerts never leave the box.
 
-started because Grafana OnCall OSS got archived (2026-03) and Opsgenie dies
-2027-04. single Go binary, no Grafana required, AGPL-3.0.
+Grafana killed OnCall OSS, Atlassian is folding Opsgenie into Jira, and PagerDuty is a subscription you don't own. nightowl is the boring, dependable alternative: schedules, escalations, war rooms, and a status page — on your own hardware.
+
+[Russian version →](README.ru.md)
 
 ## run it
 
-```
-go run ./cmd/nightowl -demo -db :memory:    # seeded demo, console on :8080
-./nightowl -db nightowl.db                 # real run, sqlite persists
-./nightowl -db "postgres://u:p@host/db"    # or postgres (DATABASE_URL also works)
-docker compose up                          # nightowl + postgres, containerized
-```
-
-console: **queue** (firing/acked, live escalation ticking) · **on-call**
-(who's on, 7-day strips) · **config** (policies, schedules, delivery log).
-
-`fire test alert` pushes a synthetic alert through the whole pipeline —
-intake → dedup → policy → notification — in about two seconds.
-
-## alert sources
-
-```
-POST /api/v0/alerts                        # generic json
-POST /api/v0/integrations/alertmanager     # alertmanager webhook
+```bash
+go build -o nightowl ./cmd/nightowl
+./nightowl -db nightowl.db -admin admin:pick-a-password
+# → http://localhost:8080  (admin / pick-a-password)
 ```
 
-alertmanager.yml: `webhook_configs: [{url: "http://nightowl:8080/api/v0/integrations/alertmanager"}]`
+or docker:
 
-notification channels: `log` (always), `webhook`, `ntfy`, `telegram`,
-`email`, `sms`, `voice`. personal rules chain them with delays —
-channel 1 fires now, later channels queue and cancel on ack.
-
-```
-NIGHTOWL_TELEGRAM_TOKEN   bot api token        → users carry telegram_id
-NIGHTOWL_NTFY_BASE        topic base           → default https://ntfy.sh
-NIGHTOWL_SMTP_ADDR        host:port            → email
-NIGHTOWL_SMTP_USER/PASS   optional auth        → email
-NIGHTOWL_SMTP_FROM        envelope sender      → email
-NIGHTOWL_TWILIO_SID       account sid          → sms + voice
-NIGHTOWL_TWILIO_TOKEN     auth token           → sms + voice
-NIGHTOWL_TWILIO_FROM      caller/mSender id    → sms + voice
-DATABASE_URL              postgres://dsn       → replaces -db
+```bash
+docker compose up   # postgres + nightowl, DATABASE_URL is wired already
 ```
 
-## what's inside
+want to poke around first?
 
-- rotation engine: layered schedules, weekly windows (business hours,
-  night shifts through midnight), overrides, tz-aware — with tests
-- escalation: ordered policies, per-service routing, silences,
-  ack/resolve, delivery log per attempt
-- zero-dep stdlib http, modernc sqlite or postgres (lib/pq), embedded ui,
-  no cdn calls
-- auth (sessions+roles), teams, incidents/war-rooms, reports,
-  grafana oncall + opsgenie config importers
-- ui in en / ru / zh / es / de
+```bash
+./nightowl -db demo.db -demo   # seeds a believable ops team + live alerts
+```
 
-## roadmap
+## what it does
 
-- [x] voice calls / sms (twilio), telegram, email (smtp)
-- [x] grafana oncall + opsgenie config importers — the migration wedge
-- [x] auth (local), teams, incidents, on-call report
-- [ ] mobile pwa, repeat policies, rotation gap detection
+- **alert intake** — tokenized webhook per integration: Prometheus/Alertmanager, Grafana, Datadog, PagerDuty v2, Zabbix, Uptime Kuma, UptimeRobot, or generic JSON. Repeats fold into one group, no row spam.
+- **escalation policies** — ordered steps with delays. Targets: who's on call right now, whole teams, users, raw webhooks. When a policy exhausts it stops quietly instead of re-paging forever.
+- **notification chains** — per-user ordered rules: telegram → wait 90s → voice call → wait → log. Acked or resolved alerts cancel pending steps. Channels: telegram, ntfy, email (SMTP), sms + voice (Twilio), webhook, log.
+- **schedules** — layered rotations (daily/weekly/custom period, rotation order, time-window restrictions) + overrides on top. Calendar shows exactly who's paged when.
+- **war rooms** — every incident gets a deep-linkable side drawer: linked alerts, status flow (investigating → identified → mitigating → monitoring → resolved), commander, and a live chat with file attachments — drop a screenshot, paste a flamegraph, it's stored on your disk.
+- **public status page** — `/status` needs no login: per-service health and open incidents, refreshes itself.
+- **importers** — Grafana OnCall and Opsgenie JSON exports → users, teams, schedules, policies. Dry-run preview before anything writes.
+- **UI** — dense ops console, five locales (en/ru/zh/es/de), zero native browser controls.
+
+## wire your monitoring in
+
+Create an integration (integrations → + new), get a token URL, point your tool at it:
+
+| source | what to configure |
+|---|---|
+| alertmanager / prometheus | `webhook_configs: - url: <token-url>` — full payload support |
+| grafana | contact point → webhook → token URL (alertmanager format) |
+| datadog | webhook integration → `{"title":"$EVENT_TITLE","alert_type":"$ALERT_TYPE",…}` |
+| pagerduty | events api v2 / webhook — `event.event_action` + `payload` |
+| zabbix | webhook media type → `{"subject","severity","host","status","event_id"}` |
+| uptime kuma / uptimerobot | notification webhook — monitor + heartbeat json |
+
+Each integration page shows a ready-to-paste config snippet for the kind you picked.
+
+## config
+
+everything is a flag or env var — no config files to grow:
+
+| flag / env | what |
+|---|---|
+| `-db` | sqlite path, `:memory:`, or `postgres://dsn` (also `DATABASE_URL`) |
+| `-admin name:pass` | create/update an admin user (also your recovery path) |
+| `-addr :8080` | listen address |
+| `-files` | where war-room attachments live (default: next to the db) |
+| `NIGHTOWL_SMTP_*` | `ADDR`, `USER`, `PASS`, `FROM` — email channel |
+| `NIGHTOWL_TWILIO_*` | `SID`, `TOKEN`, `FROM` — sms + voice |
+| `NIGHTOWL_TELEGRAM_TOKEN` | telegram bot token |
+| `NIGHTOWL_NTFY_BASE` | self-hosted ntfy.sh base url |
+
+## api sketch
+
+authed API lives under `/api/v0` (cookie session); inbound webhooks need no login:
+
+```
+POST /api/v0/i/{token}          push an alert (any source)
+GET  /api/v0/groups             alert queue
+POST /api/v0/groups/{id}/ack    acknowledge
+GET  /api/v0/oncall             who's paged right now
+POST /api/v0/incidents/{id}/files   war-room attachment (multipart)
+GET  /api/v0/public/status      status page data (no auth)
+```
+
+## honest limitations
+
+- single node — no HA; run it behind your usual process supervisor
+- no heartbeat/inbound-monitoring integrations yet
+- postgres path exists but is lightly tested — report what breaks
+
+## develop
+
+```bash
+# backend
+go build ./... && go test ./...
+
+# frontend (React + TS + vite, embedded into the binary)
+cd web/ui && npm i && npm run dev     # or: tsc -b && vite build → web/static
+```
+
+```
+cmd/nightowl      binary + flags
+internal/api      http + auth + source adapters
+internal/store    sqlite/postgres store (auto-migrates)
+internal/escalate escalation worker + dispatcher
+internal/notify   delivery channels
+internal/schedule rotation engine
+internal/importer oncall + opsgenie importers
+web/ui            the console
+web/status.html   public status page
+```
+
+## license
+
+AGPL-3.0 — so nobody can turn this into a hosted service and not share it back, which is exactly how we ended up here.

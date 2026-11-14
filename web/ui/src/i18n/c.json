@@ -1,55 +1,401 @@
 {
-  "int.title": {"en":"integrations","ru":"интеграции","zh":"个集成","es":"integraciones","de":"Integrationen"},
-  "int.sub": {"en":"each gets a token URL — no login needed to push alerts","ru":"у каждой свой URL с токеном — логин для пуша алертов не нужен","zh":"每个集成都有专属令牌 URL——推送告警无需登录","es":"cada una recibe una URL con token — no hace falta login para enviar alertas","de":"jede erhält eine Token-URL — kein Login zum Pushen von Alerts nötig"},
-  "int.name": {"en":"name","ru":"имя","zh":"名称","es":"nombre","de":"Name"},
-  "int.kind": {"en":"kind","ru":"тип","zh":"类型","es":"tipo","de":"Typ"},
-  "int.token": {"en":"token","ru":"токен","zh":"令牌","es":"token","de":"Token"},
-  "int.createdAt": {"en":"created","ru":"создана","zh":"创建时间","es":"creada","de":"erstellt"},
-  "int.copyUrl": {"en":"copy url","ru":"копировать url","zh":"复制 URL","es":"copiar url","de":"URL kopieren"},
-  "int.copied": {"en":"copied","ru":"скопировано","zh":"已复制","es":"copiado","de":"kopiert"},
-  "int.new": {"en":"new integration","ru":"новая интеграция","zh":"新建集成","es":"nueva integración","de":"neue Integration"},
-  "int.created": {"en":"integration created","ru":"интеграция создана","zh":"集成已创建","es":"integración creada","de":"Integration erstellt"},
-  "int.anon": {"en":"unauthenticated intake also available:","ru":"также доступен приём без авторизации:","zh":"也支持免认证接入：","es":"ingesta sin autenticación también disponible:","de":"Annahme ohne Authentifizierung ebenfalls verfügbar:"},
-  "int.and": {"en":"and","ru":"и","zh":"和","es":"y","de":"und"},
-  "int.kGeneric": {"en":"generic JSON","ru":"универсальный JSON","zh":"通用 JSON","es":"JSON genérico","de":"generisches JSON"},
-  "int.kAm": {"en":"Alertmanager webhook","ru":"Alertmanager webhook","zh":"Alertmanager webhook","es":"Alertmanager webhook","de":"Alertmanager webhook"},
-
-  "dl.title": {"en":"deliveries","ru":"доставки","zh":"次投递","es":"entregas","de":"Zustellungen"},
-  "dl.sub": {"en":"every notification attempt, newest first","ru":"каждая попытка доставки, новые сверху","zh":"每次通知尝试，最新在前","es":"cada intento de notificación, más recientes primero","de":"jeder Benachrichtigungsversuch, neueste zuerst"},
-  "dl.time": {"en":"time","ru":"время","zh":"时间","es":"hora","de":"Zeit"},
-  "dl.channel": {"en":"channel","ru":"канал","zh":"渠道","es":"canal","de":"Kanal"},
-  "dl.target": {"en":"target","ru":"получатель","zh":"目标","es":"destino","de":"Ziel"},
-  "dl.alert": {"en":"alert","ru":"алерт","zh":"告警","es":"alerta","de":"Alert"},
-  "dl.step": {"en":"step","ru":"шаг","zh":"步骤","es":"paso","de":"Schritt"},
-  "dl.status": {"en":"status","ru":"статус","zh":"状态","es":"estado","de":"Status"},
-
-  "rep.loading": {"en":"computing…","ru":"считаем…","zh":"计算中…","es":"calculando…","de":"berechne…"},
-  "rep.total": {"en":"groups all-time","ru":"групп за всё время","zh":"历史告警组","es":"grupos totales","de":"Gruppen gesamt"},
-  "rep.mtta": {"en":"mean time to ack","ru":"ср. время до подтв.","zh":"平均确认时间","es":"t. medio hasta ack","de":"Ø Zeit bis Ack"},
-  "rep.mttr": {"en":"mean time to resolve","ru":"ср. время до решения","zh":"平均解决时间","es":"t. medio hasta resolver","de":"Ø Zeit bis Lösung"},
-  "rep.firingNow": {"en":"firing now","ru":"сейчас горит","zh":"正在触发","es":"activas ahora","de":"jetzt aktiv"},
-  "rep.bySvc": {"en":"by service","ru":"по сервисам","zh":"按服务","es":"por servicio","de":"nach Service"},
-  "rep.empty": {"en":"no data yet","ru":"пока нет данных","zh":"暂无数据","es":"sin datos aún","de":"noch keine Daten"},
-  "rep.firing": {"en":"firing","ru":"горит","zh":"触发中","es":"activas","de":"aktiv"},
-  "rep.acked": {"en":"acked","ru":"подтв.","zh":"已确认","es":"confirmadas","de":"bestätigt"},
-  "rep.resolved": {"en":"resolved","ru":"решено","zh":"已解决","es":"resueltas","de":"gelöst"},
-  "rep.perDay": {"en":"alerts per day (14d)","ru":"алертов в день (14д)","zh":"每日告警（14 天）","es":"alertas por día (14d)","de":"Alerts pro Tag (14T)"},
-
-  "imp.title": {"en":"migrate in","ru":"миграция","zh":"迁移导入","es":"migración","de":"Migration"},
-  "imp.sub": {"en":"paste the exported JSON → dry-run → apply","ru":"вставь экспортированный JSON → прогон → применить","zh":"粘贴导出的 JSON → 试运行 → 应用","es":"pega el JSON exportado → prueba → aplicar","de":"exportiertes JSON einfügen → Probelauf → anwenden"},
-  "imp.dry": {"en":"dry run","ru":"прогон","zh":"试运行","es":"prueba","de":"Probelauf"},
-  "imp.apply": {"en":"apply import","ru":"применить импорт","zh":"应用导入","es":"aplicar importación","de":"Import anwenden"},
-  "imp.preview": {"en":"will import","ru":"будет импортировано","zh":"将导入","es":"se importará","de":"wird importiert"},
-  "imp.users": {"en":"users","ru":"пользователи","zh":"用户","es":"usuarios","de":"Benutzer"},
-  "imp.teams": {"en":"teams","ru":"команды","zh":"团队","es":"equipos","de":"Teams"},
-  "imp.objects": {"en":"objects","ru":"объекты","zh":"对象","es":"objetos","de":"Objekte"},
-  "imp.schedule": {"en":"schedule","ru":"расписание","zh":"排班","es":"horario","de":"Zeitplan"},
-  "imp.policy": {"en":"policy","ru":"политика","zh":"策略","es":"política","de":"Richtlinie"},
-  "imp.steps": {"en":"steps","ru":"шагов","zh":"步","es":"pasos","de":"Schritte"},
-  "imp.note": {"en":"note","ru":"примечание","zh":"说明","es":"nota","de":"Hinweis"},
-  "imp.applied": {"en":"applied","ru":"применено","zh":"已应用","es":"aplicado","de":"angewendet"},
-  "imp.appliedToast": {"en":"import applied","ru":"импорт применён","zh":"导入已应用","es":"importación aplicada","de":"Import angewendet"},
-  "imp.error": {"en":"error","ru":"ошибка","zh":"错误","es":"error","de":"Fehler"},
-  "imp.noteOc": {"en":"API export or","ru":"экспорт через API или","zh":"API 导出或","es":"exportación por API o","de":"API-Export oder"},
-  "imp.noteOg": {"en":"settings export","ru":"экспорт настроек","zh":"设置导出","es":"exportación de ajustes","de":"Einstellungsexport"}
+  "int.title": {
+    "en": "integrations",
+    "ru": "интеграции",
+    "zh": "个集成",
+    "es": "integraciones",
+    "de": "Integrationen"
+  },
+  "int.sub": {
+    "en": "each gets a token URL — no login needed to push alerts",
+    "ru": "у каждой свой URL с токеном — логин для пуша алертов не нужен",
+    "zh": "每个集成都有专属令牌 URL——推送告警无需登录",
+    "es": "cada una recibe una URL con token — no hace falta login para enviar alertas",
+    "de": "jede erhält eine Token-URL — kein Login zum Pushen von Alerts nötig"
+  },
+  "int.name": {
+    "en": "name",
+    "ru": "имя",
+    "zh": "名称",
+    "es": "nombre",
+    "de": "Name"
+  },
+  "int.kind": {
+    "en": "kind",
+    "ru": "тип",
+    "zh": "类型",
+    "es": "tipo",
+    "de": "Typ"
+  },
+  "int.token": {
+    "en": "token",
+    "ru": "токен",
+    "zh": "令牌",
+    "es": "token",
+    "de": "Token"
+  },
+  "int.createdAt": {
+    "en": "created",
+    "ru": "создана",
+    "zh": "创建时间",
+    "es": "creada",
+    "de": "erstellt"
+  },
+  "int.copyUrl": {
+    "en": "copy url",
+    "ru": "копировать url",
+    "zh": "复制 URL",
+    "es": "copiar url",
+    "de": "URL kopieren"
+  },
+  "int.copied": {
+    "en": "copied",
+    "ru": "скопировано",
+    "zh": "已复制",
+    "es": "copiado",
+    "de": "kopiert"
+  },
+  "int.new": {
+    "en": "new integration",
+    "ru": "новая интеграция",
+    "zh": "新建集成",
+    "es": "nueva integración",
+    "de": "neue Integration"
+  },
+  "int.created": {
+    "en": "integration created",
+    "ru": "интеграция создана",
+    "zh": "集成已创建",
+    "es": "integración creada",
+    "de": "Integration erstellt"
+  },
+  "int.anon": {
+    "en": "unauthenticated intake also available:",
+    "ru": "также доступен приём без авторизации:",
+    "zh": "也支持免认证接入：",
+    "es": "ingesta sin autenticación también disponible:",
+    "de": "Annahme ohne Authentifizierung ebenfalls verfügbar:"
+  },
+  "int.and": {
+    "en": "and",
+    "ru": "и",
+    "zh": "和",
+    "es": "y",
+    "de": "und"
+  },
+  "int.kGeneric": {
+    "en": "generic JSON",
+    "ru": "универсальный JSON",
+    "zh": "通用 JSON",
+    "es": "JSON genérico",
+    "de": "generisches JSON"
+  },
+  "int.kAm": {
+    "en": "Alertmanager webhook",
+    "ru": "Alertmanager webhook",
+    "zh": "Alertmanager webhook",
+    "es": "Alertmanager webhook",
+    "de": "Alertmanager webhook"
+  },
+  "dl.title": {
+    "en": "deliveries",
+    "ru": "доставки",
+    "zh": "次投递",
+    "es": "entregas",
+    "de": "Zustellungen"
+  },
+  "dl.sub": {
+    "en": "every notification attempt, newest first",
+    "ru": "каждая попытка доставки, новые сверху",
+    "zh": "每次通知尝试，最新在前",
+    "es": "cada intento de notificación, más recientes primero",
+    "de": "jeder Benachrichtigungsversuch, neueste zuerst"
+  },
+  "dl.time": {
+    "en": "time",
+    "ru": "время",
+    "zh": "时间",
+    "es": "hora",
+    "de": "Zeit"
+  },
+  "dl.channel": {
+    "en": "channel",
+    "ru": "канал",
+    "zh": "渠道",
+    "es": "canal",
+    "de": "Kanal"
+  },
+  "dl.target": {
+    "en": "target",
+    "ru": "получатель",
+    "zh": "目标",
+    "es": "destino",
+    "de": "Ziel"
+  },
+  "dl.alert": {
+    "en": "alert",
+    "ru": "алерт",
+    "zh": "告警",
+    "es": "alerta",
+    "de": "Alert"
+  },
+  "dl.step": {
+    "en": "step",
+    "ru": "шаг",
+    "zh": "步骤",
+    "es": "paso",
+    "de": "Schritt"
+  },
+  "dl.status": {
+    "en": "status",
+    "ru": "статус",
+    "zh": "状态",
+    "es": "estado",
+    "de": "Status"
+  },
+  "rep.loading": {
+    "en": "computing…",
+    "ru": "считаем…",
+    "zh": "计算中…",
+    "es": "calculando…",
+    "de": "berechne…"
+  },
+  "rep.total": {
+    "en": "groups all-time",
+    "ru": "групп за всё время",
+    "zh": "历史告警组",
+    "es": "grupos totales",
+    "de": "Gruppen gesamt"
+  },
+  "rep.mtta": {
+    "en": "mean time to ack",
+    "ru": "ср. время до подтв.",
+    "zh": "平均确认时间",
+    "es": "t. medio hasta ack",
+    "de": "Ø Zeit bis Ack"
+  },
+  "rep.mttr": {
+    "en": "mean time to resolve",
+    "ru": "ср. время до решения",
+    "zh": "平均解决时间",
+    "es": "t. medio hasta resolver",
+    "de": "Ø Zeit bis Lösung"
+  },
+  "rep.firingNow": {
+    "en": "firing now",
+    "ru": "сейчас горит",
+    "zh": "正在触发",
+    "es": "activas ahora",
+    "de": "jetzt aktiv"
+  },
+  "rep.bySvc": {
+    "en": "by service",
+    "ru": "по сервисам",
+    "zh": "按服务",
+    "es": "por servicio",
+    "de": "nach Service"
+  },
+  "rep.empty": {
+    "en": "no data yet",
+    "ru": "пока нет данных",
+    "zh": "暂无数据",
+    "es": "sin datos aún",
+    "de": "noch keine Daten"
+  },
+  "rep.firing": {
+    "en": "firing",
+    "ru": "горит",
+    "zh": "触发中",
+    "es": "activas",
+    "de": "aktiv"
+  },
+  "rep.acked": {
+    "en": "acked",
+    "ru": "подтв.",
+    "zh": "已确认",
+    "es": "confirmadas",
+    "de": "bestätigt"
+  },
+  "rep.resolved": {
+    "en": "resolved",
+    "ru": "решено",
+    "zh": "已解决",
+    "es": "resueltas",
+    "de": "gelöst"
+  },
+  "rep.perDay": {
+    "en": "alerts per day (14d)",
+    "ru": "алертов в день (14д)",
+    "zh": "每日告警（14 天）",
+    "es": "alertas por día (14d)",
+    "de": "Alerts pro Tag (14T)"
+  },
+  "imp.title": {
+    "en": "migrate in",
+    "ru": "миграция",
+    "zh": "迁移导入",
+    "es": "migración",
+    "de": "Migration"
+  },
+  "imp.sub": {
+    "en": "paste the exported JSON → dry-run → apply",
+    "ru": "вставь экспортированный JSON → прогон → применить",
+    "zh": "粘贴导出的 JSON → 试运行 → 应用",
+    "es": "pega el JSON exportado → prueba → aplicar",
+    "de": "exportiertes JSON einfügen → Probelauf → anwenden"
+  },
+  "imp.dry": {
+    "en": "dry run",
+    "ru": "прогон",
+    "zh": "试运行",
+    "es": "prueba",
+    "de": "Probelauf"
+  },
+  "imp.apply": {
+    "en": "apply import",
+    "ru": "применить импорт",
+    "zh": "应用导入",
+    "es": "aplicar importación",
+    "de": "Import anwenden"
+  },
+  "imp.preview": {
+    "en": "will import",
+    "ru": "будет импортировано",
+    "zh": "将导入",
+    "es": "se importará",
+    "de": "wird importiert"
+  },
+  "imp.users": {
+    "en": "users",
+    "ru": "пользователи",
+    "zh": "用户",
+    "es": "usuarios",
+    "de": "Benutzer"
+  },
+  "imp.teams": {
+    "en": "teams",
+    "ru": "команды",
+    "zh": "团队",
+    "es": "equipos",
+    "de": "Teams"
+  },
+  "imp.objects": {
+    "en": "objects",
+    "ru": "объекты",
+    "zh": "对象",
+    "es": "objetos",
+    "de": "Objekte"
+  },
+  "imp.schedule": {
+    "en": "schedule",
+    "ru": "расписание",
+    "zh": "排班",
+    "es": "horario",
+    "de": "Zeitplan"
+  },
+  "imp.policy": {
+    "en": "policy",
+    "ru": "политика",
+    "zh": "策略",
+    "es": "política",
+    "de": "Richtlinie"
+  },
+  "imp.steps": {
+    "en": "steps",
+    "ru": "шагов",
+    "zh": "步",
+    "es": "pasos",
+    "de": "Schritte"
+  },
+  "imp.note": {
+    "en": "note",
+    "ru": "примечание",
+    "zh": "说明",
+    "es": "nota",
+    "de": "Hinweis"
+  },
+  "imp.applied": {
+    "en": "applied",
+    "ru": "применено",
+    "zh": "已应用",
+    "es": "aplicado",
+    "de": "angewendet"
+  },
+  "imp.appliedToast": {
+    "en": "import applied",
+    "ru": "импорт применён",
+    "zh": "导入已应用",
+    "es": "importación aplicada",
+    "de": "Import angewendet"
+  },
+  "imp.error": {
+    "en": "error",
+    "ru": "ошибка",
+    "zh": "错误",
+    "es": "error",
+    "de": "Fehler"
+  },
+  "imp.noteOc": {
+    "en": "API export or",
+    "ru": "экспорт через API или",
+    "zh": "API 导出或",
+    "es": "exportación por API o",
+    "de": "API-Export oder"
+  },
+  "imp.noteOg": {
+    "en": "settings export",
+    "ru": "экспорт настроек",
+    "zh": "设置导出",
+    "es": "exportación de ajustes",
+    "de": "Einstellungsexport"
+  },
+  "int.kGrafana": {
+    "en": "grafana",
+    "ru": "grafana",
+    "zh": "grafana",
+    "es": "grafana",
+    "de": "grafana"
+  },
+  "int.kDatadog": {
+    "en": "datadog",
+    "ru": "datadog",
+    "zh": "datadog",
+    "es": "datadog",
+    "de": "datadog"
+  },
+  "int.kPagerduty": {
+    "en": "pagerduty",
+    "ru": "pagerduty",
+    "zh": "pagerduty",
+    "es": "pagerduty",
+    "de": "pagerduty"
+  },
+  "int.kZabbix": {
+    "en": "zabbix",
+    "ru": "zabbix",
+    "zh": "zabbix",
+    "es": "zabbix",
+    "de": "zabbix"
+  },
+  "int.kKuma": {
+    "en": "uptime kuma",
+    "ru": "uptime kuma",
+    "zh": "uptime kuma",
+    "es": "uptime kuma",
+    "de": "uptime kuma"
+  },
+  "int.kRobot": {
+    "en": "uptimerobot",
+    "ru": "uptimerobot",
+    "zh": "uptimerobot",
+    "es": "uptimerobot",
+    "de": "uptimerobot"
+  },
+  "int.status": {
+    "en": "public status page",
+    "ru": "публичная статус-страница",
+    "zh": "公开状态页",
+    "es": "página de estado pública",
+    "de": "öffentliche statusseite"
+  }
 }

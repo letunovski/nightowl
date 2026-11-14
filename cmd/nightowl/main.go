@@ -1,6 +1,7 @@
 package main
 
 import (
+	"path/filepath"
 	"context"
 	"flag"
 	"log"
@@ -29,6 +30,7 @@ func main() {
 	}
 	dbPath := flag.String("db", dbDefault, "sqlite path, :memory:, or postgres://dsn")
 	demo := flag.Bool("demo", false, "seed demo data (users, schedule, policy, live alerts)")
+	filesDir := flag.String("files", "", "war-room attachment dir (default: <db dir>/files)")
 	admin := flag.String("admin", "", "create/update admin user as name:password")
 	flag.Parse()
 
@@ -91,7 +93,20 @@ func main() {
 	}
 
 	srv := api.New(st)
+	dir := *filesDir
+	if dir == "" {
+		if strings.HasPrefix(*dbPath, "postgres://") || *dbPath == ":memory:" {
+			dir = "files"
+		} else {
+			dir = filepath.Join(filepath.Dir(*dbPath), "files")
+		}
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		log.Fatalf("files dir: %v", err)
+	}
+	srv.FilesDir = dir
 	mux := http.NewServeMux()
+	mux.Handle("/status", web.StatusHandler())
 	mux.Handle("/api/", srv)
 	mux.Handle("/healthz", srv)
 	mux.Handle("/", web.Handler())

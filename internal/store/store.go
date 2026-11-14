@@ -65,6 +65,9 @@ func Open(path string) (*Store, error) {
 			return nil, err
 		}
 	}
+	if err := s.ensureColumn("incident_updates", [2]string{"attachments", "TEXT NOT NULL DEFAULT '[]'"}); err != nil {
+		return nil, err
+	}
 	return s, nil
 }
 
@@ -228,6 +231,13 @@ CREATE TABLE IF NOT EXISTS incident_updates (
     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
 );
 CREATE INDEX IF NOT EXISTS idx_iupd ON incident_updates(incident_id);
+CREATE TABLE IF NOT EXISTS files (
+    id TEXT PRIMARY KEY,
+    incident_id TEXT NOT NULL DEFAULT '',
+    name TEXT NOT NULL, mime TEXT DEFAULT '', size INTEGER DEFAULT 0,
+    path TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
 `
 
 // extra user columns are added via migrate() so existing dbs upgrade.

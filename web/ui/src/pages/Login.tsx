@@ -40,7 +40,7 @@ export default function Login() {
       <div className="login-col">
         <form className="login-card" onSubmit={submit}>
           <div className="brand">
-            <span className="word">nightowl<small>{t("login.sub")}</small></span>
+            <span className="word">nightowl</span>
           </div>
           <div className="field">
             <label htmlFor="login-user">{t("login.user")}</label>
@@ -66,7 +66,6 @@ export default function Login() {
         </form>
         <div className="login-meta mono">
           <span>{now.toISOString().slice(11, 19)} UTC</span>
-          <span>{t("login.trust")}</span>
         </div>
       </div>
     </div>

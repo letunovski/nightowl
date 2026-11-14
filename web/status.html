@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>nightowl status</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; margin: 0; }
+  body {
+    background: #0b0d13;
+    background-image: radial-gradient(900px 420px at 70% -10%, #221a3833, transparent 65%);
+    color: #e8eaf2;
+    font: 400 15px/1.55 "IBM Plex Sans", system-ui, -apple-system, sans-serif;
+    min-height: 100vh; display: flex; flex-direction: column; align-items: center;
+    padding: 64px 20px 48px;
+  }
+  main { width: min(680px, 100%); }
+  .brand { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; }
+  .brand h1 { font-size: 22px; font-weight: 600; letter-spacing: -0.02em; }
+  .brand .owl { color: #8f7bf0; }
+  .brand small { color: #565c72; font-size: 12px; margin-left: auto; }
+  .overall {
+    margin: 18px 0 34px; padding: 14px 18px; border-radius: 10px; font-weight: 500;
+    border: 1px solid rgba(255,255,255,.07);
+  }
+  .overall.ok { background: #10321f66; border-color: #2a5c3d66; color: #7fd6a2; }
+  .overall.bad { background: #3d152a66; border-color: #7c2d4a55; color: #ff8f9d; }
+  h2 { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .09em;
+    color: #6b7190; margin: 26px 0 10px; }
+  .svc {
+    display: flex; align-items: center; gap: 12px; padding: 10px 4px;
+    border-bottom: 1px solid rgba(255,255,255,.055); font-size: 14.5px;
+  }
+  .svc .dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+  .dot.ok { background: #58c98c; box-shadow: 0 0 8px #58c98c66; }
+  .dot.warning { background: #e0b34f; box-shadow: 0 0 8px #e0b34f66; }
+  .dot.critical { background: #ff5d6c; box-shadow: 0 0 8px #ff5d6c66; }
+  .svc .n { flex: 1; }
+  .svc .st { font-size: 12.5px; color: #8b90a8; }
+  .svc .st.firing { color: #ff8f9d; }
+  .inc { padding: 10px 4px; border-bottom: 1px solid rgba(255,255,255,.055); font-size: 14px; }
+  .inc b { font-weight: 500; }
+  .inc .meta { color: #8b90a8; font-size: 12.5px; margin-top: 2px; }
+  .inc .sev { display: inline-block; font-size: 11px; font-weight: 600; letter-spacing: .04em;
+    padding: 1px 8px; border-radius: 99px; margin-right: 8px; text-transform: lowercase; }
+  .sev.investigating { background: #ff5d6c26; color: #ff8f9d; }
+  .sev.identified, .sev.mitigating { background: #e0b34f22; color: #e8c46f; }
+  .sev.monitoring { background: #58a6ff22; color: #7fb6ff; }
+  .sev.resolved { background: #58c98c22; color: #7fd6a2; }
+  .empty { color: #565c72; font-size: 13.5px; padding: 12px 4px; }
+  footer { margin-top: 56px; color: #3f4356; font-size: 12px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="brand"><span class="owl">◉</span><h1>nightowl status</h1><small id="upd"></small></div>
+  <div class="overall ok" id="overall">checking…</div>
+  <h2>services</h2>
+  <div id="services"><div class="empty">loading…</div></div>
+  <h2>incidents</h2>
+  <div id="incidents"><div class="empty">loading…</div></div>
+  <footer>powered by nightowl · refreshes every 15s</footer>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const ago = t => { const s = (Date.now() - new Date(t)) / 1000;
+  if (s < 60) return "just now"; if (s < 3600) return Math.floor(s/60) + "m ago";
+  if (s < 86400) return Math.floor(s/3600) + "h ago"; return Math.floor(s/86400) + "d ago"; };
+async function load() {
+  try {
+    const d = await (await fetch("/api/v0/public/status")).json();
+    const open = (d.incidents || []).filter(i => i.open);
+    const bad = (d.services || []).length > 0 || open.length > 0;
+    $("overall").className = "overall " + (bad ? "bad" : "ok");
+    $("overall").textContent = bad
+      ? (open.length ? open.length + " open incident" + (open.length > 1 ? "s" : "") : "degraded — alerts firing")
+      : "all systems operational";
+    $("services").innerHTML = (d.services || []).length
+      ? d.services.map(s => `<div class="svc"><span class="dot ${s.state}"></span><span class="n">${esc(s.name)}</span><span class="st ${s.firing ? "firing" : ""}">${s.firing ? s.firing + " firing" : s.acked + " acked"}</span></div>`).join("")
+      : `<div class="empty">no active alerts</div>`;
+    const list = (d.incidents || []).slice(0, 12);
+    $("incidents").innerHTML = list.length
+      ? list.map(i => `<div class="inc"><span class="sev ${esc(i.status)}">${esc(i.status)}</span><b>${esc(i.title)}</b><div class="meta">${i.open ? "opened" : "resolved"} ${ago(i.created_at)}${i.commander ? " · " + esc(i.commander) : ""}</div></div>`).join("")
+      : `<div class="empty">no incidents on record</div>`;
+    $("upd").textContent = "updated " + new Date().toLocaleTimeString();
+  } catch (e) { $("overall").textContent = "status unavailable"; }
+}
+load(); setInterval(load, 15000);
+</script>
+</body>
+</html>

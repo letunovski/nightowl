@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useParams, useNavigate } from "react-router-dom";
 import { Incident, User, Policy, Schedule, useList, post } from "../api";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { get } from "../api";
@@ -11,10 +12,14 @@ import Drawer from "../components/Drawer";
 import { useLang, t } from "../i18n";
 
 export default function Incidents() {
+  const { id } = useParams();
+  const nav = useNavigate();
   const inc = useList<Incident[]>("incidents", "/incidents", 5000);
   const users = useQuery({ queryKey: ["users"], queryFn: () => get<User[]>("/users"), staleTime: 60000 });
   const qc = useQueryClient();
-  const [sel, setSel] = useState<string | null>(null);
+  const [selLocal, setSel] = useState<string | null>(null);
+  const sel = id || selLocal;
+  const closeInc = () => { if (id) nav("/incidents"); setSel(null); };
   const [alert, setAlert] = useState<string | null>(null);
   const policies = useList<Policy[]>("policies", "/policies", 60000);
   const schedules = useList<Schedule[]>("schedules", "/schedules", 60000);
@@ -25,15 +30,16 @@ export default function Incidents() {
   const open = (inc.data || []).filter(i => i.status !== "resolved");
   const closed = (inc.data || []).filter(i => i.status === "resolved");
 
+  const openInc = (i: Incident) => nav("/incidents/" + i.id);
   const declare = async () => {
     const ni = await post<Incident>("/incidents", { title, commander: cmd || undefined });
     toast(t("inc.declared")); setDecl(false); setTitle(""); setCmd("");
     qc.invalidateQueries();
-    setSel(ni.id);
+    nav("/incidents/" + ni.id);
   };
 
   const row = (i: Incident) => (
-    <tr key={i.id} className="row" data-id={i.id} onClick={() => setSel(i.id)}>
+    <tr key={i.id} className="row" data-id={i.id} onClick={() => openInc(i)}>
       <td><span className={"sev " + STATUS[i.status]?.cls}>{STATUS[i.status] ? t(`incd.st.${i.status}`) : i.status}</span></td>
       <td className="title">{i.title}</td>
       <td className="mono muted">{i.commander || "—"}</td>
@@ -67,7 +73,7 @@ export default function Incidents() {
             <button className="btn xs accent" disabled={!title.trim()} onClick={declare}>{t("inc.declare")}</button>
           </div>
         </Modal>)}
-      {sel && <IncidentDrawer id={sel} close={() => setSel(null)} onAlert={setAlert} />}
+      {sel && <IncidentDrawer id={sel} close={closeInc} onAlert={setAlert} />}
       {alert && <Drawer id={alert} policies={policies.data || []} schedules={schedules.data || []}
         close={() => setAlert(null)} />}
     </>
