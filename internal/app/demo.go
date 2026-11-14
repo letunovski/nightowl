@@ -30,10 +30,16 @@ func SeedDemo(st *store.Store) error {
 	primary := store.Schedule{
 		ID:   "sch_primary",
 		Name: "primary",
-		Spec: schedule.Schedule{Layers: []schedule.Layer{{
-			Anchor: monday, Period: 7 * 24 * time.Hour,
-			Users: []schedule.UserID{"usr_alice", "usr_bob", "usr_carol"},
-		}}},
+		Spec: schedule.Schedule{
+			Layers: []schedule.Layer{{
+				Anchor: monday, Period: 7 * 24 * time.Hour,
+				Users: []schedule.UserID{"usr_alice", "usr_bob", "usr_carol"},
+			}},
+			Overrides: []schedule.Override{{
+				Start: now.Add(26 * time.Hour), End: now.Add(32 * time.Hour),
+				User: "usr_dana",
+			}},
+		},
 	}
 	if err := st.PutSchedule(primary); err != nil {
 		return err
@@ -73,6 +79,15 @@ func SeedDemo(st *store.Store) error {
 		},
 	}
 	if err := st.PutPolicy(pol); err != nil {
+		return err
+	}
+
+	if err := st.PutSilence(store.Silence{
+		ID:       "sil_demo",
+		Matchers: map[string]string{"service": "edge-cache"},
+		Comment:  "edge-cache deploy window",
+		StartsAt: now.Add(-time.Hour), EndsAt: now.Add(6 * time.Hour),
+	}); err != nil {
 		return err
 	}
 

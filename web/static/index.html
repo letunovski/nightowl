@@ -12,15 +12,39 @@
 <div class="shell">
   <aside class="side">
     <div class="brand">
-      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
         <circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/>
       </svg>
       <span>nightowl</span>
     </div>
-    <nav>
-      <button class="nav-btn active" data-view="queue">Queue</button>
-      <button class="nav-btn" data-view="oncall">On-call</button>
-      <button class="nav-btn" data-view="config">Config</button>
+    <nav aria-label="Main navigation">
+      <div class="nav-sec">operate</div>
+      <button class="nav-btn active" data-view="queue" aria-current="page">
+        <svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="8" cy="8" r="2" fill="currentColor"/></svg>
+        <span>Queue</span><kbd>1</kbd></button>
+      <button class="nav-btn" data-view="oncall">
+        <svg viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="11" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M2 6.5h12M5.5 2v2M10.5 2v2" stroke="currentColor" stroke-width="1.5"/></svg>
+        <span>On-call</span><kbd>2</kbd></button>
+      <div class="nav-sec">configure</div>
+      <button class="nav-btn" data-view="schedules">
+        <svg viewBox="0 0 16 16"><path d="M8 2l6 3.5-6 3.5-6-3.5z M2 9l6 3.5 6-3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+        <span>Schedules</span><kbd>3</kbd></button>
+      <button class="nav-btn" data-view="policies">
+        <svg viewBox="0 0 16 16"><path d="M3 3h4v4H3zM9 9h4v4H9zM7 5h4M11 7v2" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+        <span>Policies</span><kbd>4</kbd></button>
+      <button class="nav-btn" data-view="users">
+        <svg viewBox="0 0 16 16"><circle cx="6" cy="5" r="2.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M2 13c0-2.2 1.8-4 4-4s4 1.8 4 4M11 6a2.5 2.5 0 1 1 0 5M14 13c0-1.7-1-3.1-2.5-3.7" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+        <span>Users</span><kbd>5</kbd></button>
+      <button class="nav-btn" data-view="silences">
+        <svg viewBox="0 0 16 16"><path d="M8 2a5 5 0 0 1 5 5v2l1 2H2l1-2V7a5 5 0 0 1 5-5zM6.5 12a1.5 1.5 0 0 0 3 0" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M2 2l12 12" stroke="currentColor" stroke-width="1.5"/></svg>
+        <span>Silences</span><kbd>6</kbd></button>
+      <button class="nav-btn" data-view="integrations">
+        <svg viewBox="0 0 16 16"><path d="M6 6V4a2 2 0 1 1 4 0v2M3 6h10v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="8" cy="10" r="1.2" fill="currentColor"/></svg>
+        <span>Integrations</span><kbd>7</kbd></button>
+      <div class="nav-sec">observe</div>
+      <button class="nav-btn" data-view="deliveries">
+        <svg viewBox="0 0 16 16"><path d="M2 4h12M2 8h8M2 12h5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+        <span>Deliveries</span><kbd>8</kbd></button>
     </nav>
     <div class="side-foot">
       <span class="mono" id="clock"></span>
@@ -32,13 +56,20 @@
     <header class="topbar">
       <div class="crumbs" id="crumbs">queue</div>
       <div class="top-actions">
+        <button class="searchbox" id="palette-open" title="command palette">
+          <svg viewBox="0 0 16 16" width="12" height="12"><circle cx="7" cy="7" r="4.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10.5 10.5L14 14" stroke="currentColor" stroke-width="1.5"/></svg>
+          <span>search / commands</span><kbd>Ctrl K</kbd>
+        </button>
         <button class="btn ghost" id="fire-test" title="send a synthetic alert through the pipeline">fire test alert</button>
-        <span class="kbd" title="keyboard navigation">J/K move · A ack · R resolve</span>
       </div>
     </header>
-    <div id="view"></div>
+    <div id="view" tabindex="-1"></div>
   </main>
+
+  <div id="drawer" aria-label="Alert detail"></div>
 </div>
+<div id="palette" role="dialog" aria-label="Command palette"></div>
+<div id="toasts" aria-live="polite"></div>
 <script src="/app.js"></script>
 </body>
 </html>

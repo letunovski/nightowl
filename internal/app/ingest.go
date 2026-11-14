@@ -1,6 +1,7 @@
 package app
 
 import (
+	"encoding/json"
 	"time"
 
 	"github.com/nightowl-sh/nightowl/internal/alerts"
@@ -16,6 +17,14 @@ func Ingest(st *store.Store, in alerts.Incoming, now time.Time, newID func() str
 	existing, err := st.OpenGroupByFingerprint(fp)
 	found := err == nil
 
+	log := func(g *alerts.Group) error {
+		payload := in.Raw
+		if len(payload) == 0 {
+			payload, _ = json.Marshal(in)
+		}
+		return st.LogEvent(g.ID, in.Status, payload, NewID("evt"))
+	}
+
 	if in.Status == "resolved" {
 		if !found {
 			return nil, nil // nothing firing — drop
@@ -24,7 +33,10 @@ func Ingest(st *store.Store, in alerts.Incoming, now time.Time, newID func() str
 		existing.Status = "resolved"
 		existing.ResolvedAt = &res
 		existing.StepDueAt = time.Time{}
-		return &existing, st.PutGroup(existing)
+		if err := st.PutGroup(existing); err != nil {
+			return nil, err
+		}
+		return &existing, log(&existing)
 	}
 
 	if found {
@@ -33,7 +45,10 @@ func Ingest(st *store.Store, in alerts.Incoming, now time.Time, newID func() str
 		if len(in.Labels) > 0 {
 			existing.Labels = in.Labels
 		}
-		return &existing, st.PutGroup(existing)
+		if err := st.PutGroup(existing); err != nil {
+			return nil, err
+		}
+		return &existing, log(&existing)
 	}
 
 	g := alerts.Group{
@@ -57,7 +72,10 @@ func Ingest(st *store.Store, in alerts.Incoming, now time.Time, newID func() str
 			g.StepDueAt = now.Add(time.Duration(p.Steps[0].WaitSeconds) * time.Second)
 		}
 	}
-	return &g, st.PutGroup(g)
+	if err := st.PutGroup(g); err != nil {
+		return nil, err
+	}
+	return &g, log(&g)
 }
 
 func orDefault(v, def string) string {

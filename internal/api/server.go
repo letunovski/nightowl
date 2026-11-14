@@ -8,6 +8,7 @@ import (
 
 	"github.com/nightowl-sh/nightowl/internal/alerts"
 	"github.com/nightowl-sh/nightowl/internal/app"
+	"github.com/nightowl-sh/nightowl/internal/schedule"
 	"github.com/nightowl-sh/nightowl/internal/store"
 )
 
@@ -36,6 +37,7 @@ func (s *Server) routes() {
 	m.HandleFunc("GET /api/v0/schedules/{id}", s.getSchedule)
 	m.HandleFunc("GET /api/v0/schedules/{id}/who", s.scheduleWho)
 	m.HandleFunc("GET /api/v0/schedules/{id}/shifts", s.scheduleShifts)
+	m.HandleFunc("POST /api/v0/schedules/{id}/overrides", s.addOverride)
 	m.HandleFunc("GET /api/v0/policies", s.listPolicies)
 	m.HandleFunc("POST /api/v0/policies", s.putPolicy)
 	m.HandleFunc("GET /api/v0/groups", s.listGroups)
@@ -45,8 +47,11 @@ func (s *Server) routes() {
 	m.HandleFunc("POST /api/v0/groups/{id}/silence", s.silenceGroup)
 	m.HandleFunc("GET /api/v0/silences", s.listSilences)
 	m.HandleFunc("POST /api/v0/silences", s.putSilence)
+	m.HandleFunc("DELETE /api/v0/silences/{id}", s.deleteSilence)
+	m.HandleFunc("DELETE /api/v0/groups/{id}", s.deleteGroup)
 	m.HandleFunc("GET /api/v0/notifylog", s.notifyLog)
 	m.HandleFunc("GET /api/v0/oncall", s.oncallNow)
+	m.HandleFunc("GET /api/v0/stats", s.stats)
 	m.HandleFunc("POST /api/v0/alerts", s.ingestGeneric)
 	m.HandleFunc("POST /api/v0/integrations/alertmanager", s.ingestAlertmanager)
 }
@@ -143,6 +148,36 @@ func (s *Server) putSchedule(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, sc)
 }
 
+// addOverride appends a one-off coverage override to the schedule spec.
+func (s *Server) addOverride(w http.ResponseWriter, r *http.Request) {
+	sc, err := s.St.Schedule(r.PathValue("id"))
+	if err != nil {
+		writeErr(w, 404, err)
+		return
+	}
+	var ov struct {
+		User  string    `json:"user"`
+		Start time.Time `json:"start"`
+		End   time.Time `json:"end"`
+	}
+	if err := s.decode(r, &ov); err != nil {
+		writeErr(w, 400, err)
+		return
+	}
+	if ov.User == "" || !ov.End.After(ov.Start) {
+		writeErr(w, 400, errors.New("user and end > start required"))
+		return
+	}
+	sc.Spec.Overrides = append(sc.Spec.Overrides, schedule.Override{
+		Start: ov.Start, End: ov.End, User: schedule.UserID(ov.User),
+	})
+	if err := s.St.PutSchedule(sc); err != nil {
+		writeErr(w, 500, err)
+		return
+	}
+	writeJSON(w, sc)
+}
+
 func (s *Server) scheduleWho(w http.ResponseWriter, r *http.Request) {
 	sc, err := s.St.Schedule(r.PathValue("id"))
 	if err != nil {
@@ -212,12 +247,31 @@ func (s *Server) listGroups(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) getGroup(w http.ResponseWriter, r *http.Request) {
-	g, err := s.St.Group(r.PathValue("id"))
+	id := r.PathValue("id")
+	g, err := s.St.Group(id)
 	if err != nil {
 		writeErr(w, 404, err)
 		return
 	}
-	writeJSON(w, g)
+	events, err := s.St.Events(id)
+	if err != nil {
+		writeErr(w, 500, err)
+		return
+	}
+	attempts, err := s.St.NotifyLog(id)
+	if err != nil {
+		writeErr(w, 500, err)
+		return
+	}
+	writeJSON(w, map[string]any{"group": g, "events": events, "notifications": attempts})
+}
+
+func (s *Server) deleteGroup(w http.ResponseWriter, r *http.Request) {
+	if err := s.St.DeleteGroup(r.PathValue("id")); err != nil {
+		writeErr(w, 500, err)
+		return
+	}
+	writeJSON(w, map[string]bool{"deleted": true})
 }
 
 func (s *Server) ackGroup(w http.ResponseWriter, r *http.Request) {
@@ -315,11 +369,25 @@ func (s *Server) putSilence(w http.ResponseWriter, r *http.Request) {
 	if si.ID == "" {
 		si.ID = s.id("sil")
 	}
+	if si.StartsAt.IsZero() {
+		si.StartsAt = s.Now()
+	}
+	if si.EndsAt.IsZero() {
+		si.EndsAt = si.StartsAt.Add(24 * time.Hour)
+	}
 	if err := s.St.PutSilence(si); err != nil {
 		writeErr(w, 500, err)
 		return
 	}
 	writeJSON(w, si)
+}
+
+func (s *Server) deleteSilence(w http.ResponseWriter, r *http.Request) {
+	if err := s.St.DeleteSilence(r.PathValue("id")); err != nil {
+		writeErr(w, 500, err)
+		return
+	}
+	writeJSON(w, map[string]bool{"deleted": true})
 }
 
 // --- misc ---
@@ -362,6 +430,51 @@ func (s *Server) oncallNow(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		out = append(out, e)
+	}
+	writeJSON(w, out)
+}
+
+// stats: queue counts + MTTA/MTTR for the header strip.
+func (s *Server) stats(w http.ResponseWriter, r *http.Request) {
+	gs, err := s.St.Groups("")
+	if err != nil {
+		writeErr(w, 500, err)
+		return
+	}
+	now := s.Now()
+	out := map[string]any{"firing": 0, "acked": 0, "resolved": 0, "silenced": 0}
+	var ackedSum, resSum float64
+	var ackedN, resN int
+	for _, g := range gs {
+		switch g.Status {
+		case "firing":
+			out["firing"] = out["firing"].(int) + 1
+		case "acked":
+			out["acked"] = out["acked"].(int) + 1
+		case "resolved":
+			out["resolved"] = out["resolved"].(int) + 1
+		}
+		if g.Silenced(now) {
+			out["silenced"] = out["silenced"].(int) + 1
+		}
+		if g.AckedAt != nil {
+			if d := g.AckedAt.Sub(g.CreatedAt).Seconds(); d > 0 {
+				ackedSum += d
+				ackedN++
+			}
+		}
+		if g.ResolvedAt != nil {
+			if d := g.ResolvedAt.Sub(g.CreatedAt).Seconds(); d > 0 {
+				resSum += d
+				resN++
+			}
+		}
+	}
+	if ackedN > 0 {
+		out["mtta_seconds"] = ackedSum / float64(ackedN)
+	}
+	if resN > 0 {
+		out["mttr_seconds"] = resSum / float64(resN)
 	}
 	writeJSON(w, out)
 }
@@ -419,7 +532,6 @@ func (s *Server) ingestAlertmanager(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if g != nil {
-			s.St.LogEvent(g.ID, a.Status, json.RawMessage(`{}`), s.id("evt"))
 			seen = append(seen, map[string]any{"group_id": g.ID, "status": g.Status})
 		}
 	}
@@ -436,10 +548,5 @@ func (s *Server) ingest(w http.ResponseWriter, in alerts.Incoming) {
 		writeJSON(w, map[string]any{"accepted": false, "reason": "no-op"})
 		return
 	}
-	payload := in.Raw
-	if len(payload) == 0 {
-		payload = json.RawMessage(`{}`)
-	}
-	s.St.LogEvent(g.ID, in.Status, payload, s.id("evt"))
 	writeJSON(w, map[string]any{"accepted": true, "group": g})
 }

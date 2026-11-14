@@ -171,6 +171,47 @@ func (s *Store) LogEvent(groupID, status string, payload json.RawMessage, id str
 	return err
 }
 
+// Event is one ingested alert event in a group's timeline.
+type Event struct {
+	ID         string          `json:"id"`
+	Status     string          `json:"status"`
+	Payload    json.RawMessage `json:"payload"`
+	ReceivedAt time.Time       `json:"received_at"`
+}
+
+func (s *Store) Events(groupID string) ([]Event, error) {
+	rows, err := s.db.Query(`SELECT id,status,payload,received_at FROM alert_events
+		WHERE group_id=? ORDER BY received_at DESC LIMIT 100`, groupID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []Event{}
+	for rows.Next() {
+		var e Event
+		var recv string
+		if err := rows.Scan(&e.ID, &e.Status, &e.Payload, &recv); err != nil {
+			return nil, err
+		}
+		e.ReceivedAt = deref(parseTS(recv))
+		out = append(out, e)
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) DeleteGroup(id string) error {
+	if _, err := s.db.Exec(`DELETE FROM alert_events WHERE group_id=?`, id); err != nil {
+		return err
+	}
+	_, err := s.db.Exec(`DELETE FROM alert_groups WHERE id=?`, id)
+	return err
+}
+
+func (s *Store) DeleteSilence(id string) error {
+	_, err := s.db.Exec(`DELETE FROM silences WHERE id=?`, id)
+	return err
+}
+
 func (s *Store) LogNotify(groupID string, step int, channel, target, status, errMsg string) error {
 	_, err := s.db.Exec(`INSERT INTO notification_log(group_id,step_index,channel,target,status,error)
 		VALUES(?,?,?,?,?,?)`, groupID, step, channel, target, status, errMsg)
@@ -202,7 +243,7 @@ func (s *Store) NotifyLog(groupID string) ([]NotifyAttempt, error) {
 		return nil, err
 	}
 	defer rows.Close()
-	var out []NotifyAttempt
+	out := []NotifyAttempt{}
 	for rows.Next() {
 		var a NotifyAttempt
 		var sent string
