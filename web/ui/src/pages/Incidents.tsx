@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Incident, User, useList, post } from "../api";
+import { Incident, User, Policy, Schedule, useList, post } from "../api";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { get } from "../api";
 import { fmtT, age } from "../util";
@@ -7,6 +7,7 @@ import { toast } from "../components/Toasts";
 import Modal from "../components/Modal";
 import Select from "../components/Select";
 import IncidentDrawer, { STATUS } from "../components/IncidentDrawer";
+import Drawer from "../components/Drawer";
 import { useLang, t } from "../i18n";
 
 export default function Incidents() {
@@ -14,6 +15,9 @@ export default function Incidents() {
   const users = useQuery({ queryKey: ["users"], queryFn: () => get<User[]>("/users"), staleTime: 60000 });
   const qc = useQueryClient();
   const [sel, setSel] = useState<string | null>(null);
+  const [alert, setAlert] = useState<string | null>(null);
+  const policies = useList<Policy[]>("policies", "/policies", 60000);
+  const schedules = useList<Schedule[]>("schedules", "/schedules", 60000);
   const [decl, setDecl] = useState(false);
   const [title, setTitle] = useState("");
   const [cmd, setCmd] = useState("");
@@ -63,7 +67,9 @@ export default function Incidents() {
             <button className="btn xs accent" disabled={!title.trim()} onClick={declare}>{t("inc.declare")}</button>
           </div>
         </Modal>)}
-      {sel && <IncidentDrawer id={sel} close={() => setSel(null)} />}
+      {sel && <IncidentDrawer id={sel} close={() => setSel(null)} onAlert={setAlert} />}
+      {alert && <Drawer id={alert} policies={policies.data || []} schedules={schedules.data || []}
+        close={() => setAlert(null)} />}
     </>
   );
 }

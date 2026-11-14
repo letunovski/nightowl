@@ -173,7 +173,7 @@ func (w *Worker) Tick(ctx context.Context) error {
 			continue
 		}
 		p, ok := byID[g.PolicyID]
-		if !ok || len(p.Steps) == 0 {
+		if !ok || len(p.Steps) == 0 || g.StepIndex >= len(p.Steps) {
 			continue
 		}
 		targets, waitSec, done := store.Advance(p, g.StepIndex)
@@ -188,7 +188,8 @@ func (w *Worker) Tick(ctx context.Context) error {
 			}
 		}
 		if done {
-			g.StepDueAt = time.Time{} // escalated fully; stays firing until human acts
+			g.StepIndex = len(p.Steps) // exhausted: past-the-end index stops further dispatch
+			g.StepDueAt = time.Time{}
 		} else {
 			g.StepIndex++
 			g.StepDueAt = now.Add(time.Duration(waitSec) * time.Second)

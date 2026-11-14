@@ -44,7 +44,7 @@ export default function Me() {
 
   return (
     <>
-      <div className="tb"><b>{u.name}</b><span className="tag">{u.role}</span>
+      <div className="tb"><b>{u.name}</b>{u.role && u.role !== u.name && <span className="tag">{u.role}</span>}
         <span className="muted mono">{u.id}</span></div>
       <div className="grid2">
         <div className="panel"><h3>{t("me.contact")}</h3><div className="body" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
@@ -58,6 +58,7 @@ export default function Me() {
           <label className="f">{t("me.lang")}
             <Select value={lang} onChange={v => setLang(v as Lang)}
               options={LANGS.map(l => ({ value: l, label: LANG_NAME[l] }))} /></label>
+          <button className="btn xs accent" style={{ alignSelf: "flex-start" }} onClick={save}>{t("me.saveProfile")}</button>
         </div></div>
         <div className="panel"><h3>{t("me.rules")}</h3><div className="body">
           <div className="muted" style={{ fontSize: 11, marginBottom: 8 }}>{t("me.rulesHint")}</div>

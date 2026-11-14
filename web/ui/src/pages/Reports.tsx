@@ -1,5 +1,5 @@
 import { Report, Stats, useList } from "../api";
-import { fmtSecs } from "../util";
+import { fmtSecs, fmtD } from "../util";
 import { useLang, t } from "../i18n";
 
 export default function Reports() {
@@ -42,7 +42,8 @@ export default function Reports() {
             {days.map(([day, v]) => <div key={day} title={`${day}: ${v}`} style={{ height: Math.max(2, v / maxDay * 100) + "%" }} />)}
           </div>
           <div className="muted" style={{ fontSize: 10, marginTop: 6, display: "flex", justifyContent: "space-between" }}>
-            <span className="mono">{days[0]?.[0]}</span><span className="mono">{days[days.length - 1]?.[0]}</span>
+            <span className="mono">{days[0] ? fmtD(days[0][0]) : ""}</span>
+            <span className="mono">{days[0]?.[0] !== days[days.length - 1]?.[0] ? fmtD(days[days.length - 1][0]) : ""}</span>
           </div>
         </div></div>
       </div>

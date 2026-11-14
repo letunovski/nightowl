@@ -42,6 +42,23 @@ func (s *Store) Policies() ([]Policy, error) {
 	return out, rows.Err()
 }
 
+func (s *Store) Policy(id string) (Policy, error) {
+	var p Policy
+	var steps string
+	err := s.queryRow(`SELECT id,name,service,is_default,repeat,steps FROM policies WHERE id=?`, id).
+		Scan(&p.ID, &p.Name, &p.Service, &p.Default, &p.Repeat, &steps)
+	if err != nil {
+		return p, err
+	}
+	return p, json.Unmarshal([]byte(steps), &p.Steps)
+}
+
+func (s *Store) DeletePolicy(id string) error {
+	s.exec(`UPDATE alert_groups SET policy_id=NULL WHERE policy_id=?`, id)
+	_, err := s.exec(`DELETE FROM policies WHERE id=?`, id)
+	return err
+}
+
 // PolicyFor picks the policy for an alert service: exact service match
 // wins, else the default policy.
 func (s *Store) PolicyFor(service string) (Policy, bool, error) {

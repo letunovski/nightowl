@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { get, post, Oncall } from "../api";
-import { uname } from "../util";
+import { get, post, Oncall, User } from "../api";
+import { nameOf } from "../util";
 import Palette from "./Palette";
 import Toasts from "./Toasts";
 import { useLang, t } from "../i18n";
@@ -68,7 +68,13 @@ export default function Shell() {
       </aside>
       <main>
         <header className="topbar">
-          <div className="crumbs"><b>{loc.pathname.replace(/^\//, "") || "queue"}</b></div>
+          <div className="crumbs"><b>{(() => {
+            const seg = loc.pathname.split("/").filter(Boolean);
+            const key = "nav." + (seg[0] || "queue");
+            const head = t(key);
+            return <>{head === key ? seg[0] || "queue" : head}
+              {seg[1] && <span className="muted mono" style={{ fontWeight: 400 }}> / {seg[1]}</span>}</>;
+          })()}</b></div>
           <div className="top-actions">
             <OncallPill />
             <span className="mono muted" style={{ fontSize: 11 }}><Clock /></span>
@@ -88,11 +94,13 @@ export default function Shell() {
 
 function OncallPill() {
   const oc = useQuery({ queryKey: ["oncall"], queryFn: () => get<Oncall[]>("/oncall"), refetchInterval: 15000 });
+  const users = useQuery({ queryKey: ["users"], queryFn: () => get<User[]>("/users"), staleTime: 60000 });
+  useLang();
   const cur = (oc.data || []).find(o => o.user);
   if (!cur) return null;
   return (
-    <NavLink to="/oncall" className="ocpill" title={`on call now on ${cur.schedule_name}`}>
-      <span className="dot ok" />on call · <b className="mono">{uname(cur.user)}</b>
+    <NavLink to="/oncall" className="ocpill" title={t("oncall.pill") + " · " + cur.schedule_name}>
+      <span className="dot ok" />{t("oncall.pill")} · <b className="mono">{nameOf(users.data)(cur.user)}</b>
       <span className="muted mono">{cur.schedule_name}</span>
     </NavLink>
   );

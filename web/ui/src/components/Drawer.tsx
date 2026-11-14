@@ -1,10 +1,11 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { get, post, del, GroupDetail, Group, Policy, Schedule, Incident, User } from "../api";
-import { fmtT, age, until, isZero, userColor, uname } from "../util";
+import { get, post, del, GroupDetail, Group, Policy, Schedule, Incident, User, Oncall, NotifyAttempt } from "../api";
+import { fmtT, age, until, isZero, userColor, nameOf, loc } from "../util";
 import { toast } from "./Toasts";
 import Select from "./Select";
 import Modal from "./Modal";
+import { useDrawerEsc } from "./dstack";
 import { useLang, t } from "../i18n";
 
 const kv = (k: string, v: React.ReactNode) =>
@@ -45,8 +46,11 @@ export default function Drawer({ id, policies, schedules, close, onInc }: {
   const d = useQuery({ queryKey: ["group", id], queryFn: () => get<GroupDetail>(`/groups/${id}`), refetchInterval: 3000 });
   const inc = useQuery({ queryKey: ["incidents"], queryFn: () => get<Incident[]>("/incidents"), refetchInterval: 10000 });
   const users = useQuery({ queryKey: ["users"], queryFn: () => get<User[]>("/users"), staleTime: 60000 });
+  const me = useQuery({ queryKey: ["me"], queryFn: () => get<{ user?: { name: string } }>("/me"), staleTime: 60000 });
+  const oncall = useQuery({ queryKey: ["oncall"], queryFn: () => get<Oncall[]>("/oncall"), refetchInterval: 60000 });
   const refresh = () => qc.invalidateQueries();
   const { w, grab, dbl } = useDrawerWidth();
+  const depth = useDrawerEsc(close);
   useLang();
   const [newInc, setNewInc] = useState(false);
   const [newTitle, setNewTitle] = useState("");
@@ -72,25 +76,31 @@ export default function Drawer({ id, policies, schedules, close, onInc }: {
   };
 
   const act = async (a: string) => {
-    if (a === "ack") await post(`/groups/${id}/ack`, { by: "you" });
-    if (a === "resolve") await post(`/groups/${id}/resolve`, { by: "you" });
+    const by = me.data?.user?.name || "you";
+    if (a === "ack") await post(`/groups/${id}/ack`, { by });
+    if (a === "resolve") await post(`/groups/${id}/resolve`, { by });
     if (a === "delete") { await del(`/groups/${id}`); close(); }
     toast(`${a} → ${id.slice(0, 12)}…`);
+    refresh();
+  };
+  const silence = async (mins: string) => {
+    await post(`/groups/${id}/silence`, { minutes: +mins });
+    toast(t("a.silence") + " " + (mins === "60" ? "1h" : +mins >= 60 ? +mins / 60 + "h" : mins + "m"));
     refresh();
   };
 
   const tl = [
     ...(d.data.events || []).map(e => ({ t: e.received_at, el: (
-      <div className="tl" key={"e" + e.id}><span className="tl-t mono">{new Date(e.received_at).toLocaleTimeString("en-GB")}</span>
+      <div className="tl" key={"e" + e.id}><span className="tl-t mono">{new Date(e.received_at).toLocaleTimeString(loc())}</span>
         <span className={"dot " + (e.status === "firing" ? "firing" : e.status === "resolved" ? "ok" : "info")} />
         <div>{t("dw.tlAlert")} <b>{e.status}</b> {t("dw.tlRecv")}
           {!!e.payload && e.payload !== "{}" && <Payload p={e.payload} />}
         </div></div>) })),
     ...(d.data.notifications || []).map(n => ({ t: n.sent_at, el: (
-      <div className="tl" key={"n" + n.id}><span className="tl-t mono">{new Date(n.sent_at).toLocaleTimeString("en-GB")}</span>
+      <div className="tl" key={"n" + n.id}><span className="tl-t mono">{new Date(n.sent_at).toLocaleTimeString(loc())}</span>
         <span className={"dot " + (n.status === "ok" ? "info" : "firing")} />
-        <div>{t("dw.tlNotified")} <b>{n.channel}</b> → <span className="mono">{n.target}</span> · {t("dw.tlStep")} {n.step + 1}
-          {n.status !== "ok" && <span className="sev critical"> {n.status}: {n.error}</span>}
+        <div>{t("dw.tlNotified")} <b>{n.channel}</b> → <span className="mono">{nameOf(users.data)(n.target)}</span> · {t("dw.tlStep")} {n.step + 1}
+          {n.status !== "ok" && <span className="sev critical" title={n.error}> {n.status}: {(n.error || "").slice(0, 80)}</span>}
         </div></div>) })),
   ].sort((a, b) => +new Date(b.t) - +new Date(a.t)).map(x => x.el);
 
@@ -102,13 +112,14 @@ export default function Drawer({ id, policies, schedules, close, onInc }: {
           <span className={"dot " + (g.status === "firing" ? "firing" : g.status === "acked" ? "acked" : "ok")} />
           <span className={"sev " + g.severity}>{g.severity}</span>
           <span className="dw-title">{g.title}</span>
+          {depth > 0 && <span className="dw-depth mono" title={t("dw.stacked")}>▤{depth + 1}</span>}
           <button className="btn xs" onClick={close} aria-label={t("a.close")}>✕</button>
         </div>
         <div className="dw-actions">
           {g.status === "firing" && <button className="btn xs" onClick={() => act("ack")}>{t("a.ack")}</button>}
           {g.status !== "resolved" && <>
             <Select value="" placeholder={t("a.silence")}
-              onChange={v => { if (v) post(`/groups/${id}/silence`, { minutes: +v }).then(refresh); }}
+              onChange={v => { if (v) silence(v); }}
               options={[{ value: "30", label: "30m" }, { value: "60", label: "1h" }, { value: "120", label: "2h" },
                 { value: "480", label: "8h" }, { value: "1440", label: "24h" }]} />
             <button className="btn xs accent" onClick={() => act("resolve")}>{t("a.resolve")}</button>
@@ -146,7 +157,8 @@ export default function Drawer({ id, policies, schedules, close, onInc }: {
               <button className="btn xs danger" onClick={() => { setConfirmDel(false); act("delete"); }}>{t("a.delete")}</button>
             </div>
           </Modal>)}
-        <div className="dw-sec"><h4>{t("dw.escalation")} — {pol ? pol.name : t("dw.none")}</h4><Stepper g={g} pol={pol} schedules={schedules} /></div>
+        <div className="dw-sec"><h4>{t("dw.escalation")} — {pol ? pol.name : t("dw.none")}</h4>
+          <Stepper g={g} pol={pol} schedules={schedules} users={users.data} oncall={oncall.data} ns={d.data.notifications || []} /></div>
         <div className="dw-sec"><h4>{t("dw.detail")}</h4>
           {kv("id", g.id)}{kv(t("dw.kv.fingerprint"), g.fingerprint.slice(0, 24))}
           {kv(t("dw.kv.service"), g.service || "—")}{kv(t("inc.status"), g.status)}
@@ -165,23 +177,32 @@ export default function Drawer({ id, policies, schedules, close, onInc }: {
   );
 }
 
-function Stepper({ g, pol, schedules }: { g: Group; pol?: Policy; schedules: Schedule[] }) {
+function Stepper({ g, pol, schedules, users, oncall, ns }: {
+  g: Group; pol?: Policy; schedules: Schedule[]; users?: User[]; oncall?: Oncall[]; ns: NotifyAttempt[];
+}) {
   useLang();
   if (!pol?.steps.length) return <div className="muted">{t("dw.noPolAttached")}</div>;
   const exhausted = g.status === "firing" && isZero(g.step_due_at);
+  const oncallFor = (sid: string) => {
+    const oc = (oncall || []).find(o => o.schedule_id === sid);
+    return oc?.user ? " → " + nameOf(users)(oc.user) : "";
+  };
   return (
     <div className="stepper">
       {pol.steps.map((s, i) => {
-        const cls = i < g.step_index || exhausted ? "done" : i === g.step_index ? "now" : "next";
+        const att = ns.filter(n => n.step === i);
+        const failed = att.length > 0 && att.every(n => n.status !== "ok");
+        const cls = (i < g.step_index || exhausted ? "done" : i === g.step_index ? "now" : "next") + (failed ? " fail" : "");
         return (
           <div className={"step " + cls} key={i}>
             <span className="step-dot" />
             <span className="step-wait mono">{i === 0 ? t("dw.now") : "+" + s.wait_seconds + "s"}</span>
             <span>{s.targets.map(tg =>
-              tg.kind === "schedule" ? t("nav.oncall") + ":" + (schedules.find(x => x.id === tg.schedule_id)?.name || tg.schedule_id)
-              : tg.kind === "user" ? uname(tg.user_id || "")
+              tg.kind === "schedule" ? t("nav.oncall") + ":" + (schedules.find(x => x.id === tg.schedule_id)?.name || tg.schedule_id) + oncallFor(tg.schedule_id || "")
+              : tg.kind === "user" ? nameOf(users)(tg.user_id || "")
               : tg.kind + (tg.to ? ":" + tg.to : "")).join(" + ")}</span>
-            {cls === "now" && !exhausted && <span className="muted">{until(g.step_due_at) || t("dw.due")}</span>}
+            {failed && <span className="sev critical">{t("dw.allFailed")}</span>}
+            {cls.startsWith("now") && !exhausted && <span className="muted">{until(g.step_due_at) || t("dw.due")}</span>}
           </div>
         );
       })}

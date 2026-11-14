@@ -96,6 +96,9 @@ func (s *Server) listTeams(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) putTeam(w http.ResponseWriter, r *http.Request) {
+	if !s.adminOnly(w, r) {
+		return
+	}
 	var t store.Team
 	if err := s.decode(r, &t); err != nil {
 		writeErr(w, 400, err)
@@ -135,6 +138,9 @@ func (s *Server) listIntegrations(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) putIntegration(w http.ResponseWriter, r *http.Request) {
+	if !s.adminOnly(w, r) {
+		return
+	}
 	var i store.Integration
 	if err := s.decode(r, &i); err != nil {
 		writeErr(w, 400, err)
@@ -363,7 +369,13 @@ func (s *Server) linkAlert(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, errors.New("group_id required"))
 		return
 	}
-	if err := s.St.LinkGroup(body.GroupID, r.PathValue("id")); err != nil {
+	id := r.PathValue("id")
+	if g, err := s.St.Group(body.GroupID); err == nil &&
+		g.IncidentID != "" && g.IncidentID != id {
+		writeErr(w, 409, errors.New("alert already linked to another incident"))
+		return
+	}
+	if err := s.St.LinkGroup(body.GroupID, id); err != nil {
 		writeErr(w, 500, err)
 		return
 	}

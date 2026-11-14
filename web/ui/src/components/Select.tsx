@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { t } from "../i18n";
 
 export type Opt = { value: string; label: React.ReactNode };
 
@@ -13,10 +14,11 @@ export default function Select({ value, options, onChange, placeholder = "select
   useEffect(() => {
     if (!open) return;
     const close = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    // capture phase + stopImmediatePropagation: Esc must not reach drawers/pages below
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopImmediatePropagation(); setOpen(false); } };
     document.addEventListener("mousedown", close);
-    document.addEventListener("keydown", esc);
-    return () => { document.removeEventListener("mousedown", close); document.removeEventListener("keydown", esc); };
+    document.addEventListener("keydown", esc, true);
+    return () => { document.removeEventListener("mousedown", close); document.removeEventListener("keydown", esc, true); };
   }, [open]);
   const cur = options.find(o => o.value === value);
   const pick = (v: string) => { onChange(v); setOpen(false); };
@@ -53,7 +55,7 @@ export default function Select({ value, options, onChange, placeholder = "select
               {o.value === value && <span className="sel-check">✓</span>}
             </div>
           ))}
-          {!options.length && <div className="sel-it muted">nothing here</div>}
+          {!options.length && <div className="sel-it muted">{t("sel.empty")}</div>}
         </div>
       )}
     </div>

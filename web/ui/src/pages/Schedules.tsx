@@ -1,6 +1,6 @@
 import { Schedule, User, useList } from "../api";
 import { Link } from "react-router-dom";
-import { uname, minToHM, days } from "../util";
+import { uname, minToHM, dow } from "../util";
 import { useLang, t } from "../i18n";
 
 export default function Schedules() {
@@ -20,7 +20,7 @@ export default function Schedules() {
             <td><Link to={"/schedules/" + s.id}>{s.name}</Link></td>
             <td className="muted" style={{ fontSize: 12 }}>{s.spec.layers.map((l, i) => (
               <div key={i}><b style={{ color: "var(--text-primary)" }}>{l.users.map(un).join(" → ")}</b> · {fmtPeriod(l.period)}
-                {l.windows?.length ? " · " + l.windows.map(w => `${days[w.weekday]} ${minToHM(w.start_min)}-${minToHM(w.end_min)}`).join(", ") : " · 24/7"}</div>
+                {l.windows?.length ? " · " + l.windows.map(w => `${dow(w.weekday)} ${minToHM(w.start_min)}-${minToHM(w.end_min)}`).join(", ") : " · 24/7"}</div>
             ))}</td>
             <td className="num mono muted">{(s.spec.overrides || []).length || ""}</td>
             <td><Link className="btn xs ghost" to={"/schedules/" + s.id}>{t("sch.edit")}</Link></td>

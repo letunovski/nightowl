@@ -1,16 +1,17 @@
-import { Policy, Schedule, Target, useList } from "../api";
+import { Policy, Schedule, Target, User, useList } from "../api";
 import { Link, useNavigate } from "react-router-dom";
-import { uname } from "../util";
+import { nameOf } from "../util";
 import { useLang, t } from "../i18n";
 
 export default function Policies() {
   useLang();
   const policies = useList<Policy[]>("/policies", "/policies", 60000);
   const schedules = useList<Schedule[]>("schedules", "/schedules", 60000);
+  const users = useList<User[]>("users", "/users", 60000);
   const nav = useNavigate();
   const tgt = (x: Target) =>
     x.kind === "schedule" ? t("pol.tgSchedule") + (schedules.data?.find(s => s.id === x.schedule_id)?.name || "?")
-      : x.kind === "user" ? t("pol.tgUser") + uname(x.user_id || "")
+      : x.kind === "user" ? t("pol.tgUser") + nameOf(users.data)(x.user_id || "")
       : x.kind === "team" ? t("pol.tgTeam") + x.to
       : x.kind + (x.to ? ":" + x.to : "");
   return (

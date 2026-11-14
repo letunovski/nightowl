@@ -4,6 +4,7 @@ import { get, post, del, Policy, Step, Target, Schedule, User, Team, useList } f
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "../components/Toasts";
 import Select from "../components/Select";
+import { Confirm } from "../components/Modal";
 import { useLang, t } from "../i18n";
 
 const KINDS = ["schedule", "user", "team", "webhook", "ntfy", "telegram", "log"];
@@ -18,9 +19,11 @@ export default function PolicyEdit() {
   const teams = useList<Team[]>("teams", "/teams", 60000);
   const [p, setP] = useState<Policy>({ id: "", name: "", service: "", default: false, repeat: false, steps: [] });
   const [loaded, setLoaded] = useState(id === "new");
+  const [err, setErr] = useState("");
+  const [confirmDel, setConfirmDel] = useState(false);
 
-  useEffect(() => { if (id !== "new") get<Policy>("/policies/" + id).then(x => { setP(x); setLoaded(true); }); }, [id]);
-  if (!loaded) return <div className="spin">{t("pol.loading")}</div>;
+  useEffect(() => { if (id !== "new") get<Policy>("/policies/" + id).then(x => { setP(x); setLoaded(true); }).catch(e => setErr(String(e))); }, [id]);
+  if (!loaded) return <div className="spin">{err || t("pol.loading")}</div>;
 
   const save = async () => {
     if (!p.name.trim()) { toast(t("pol.nameReq"), true); return; }
@@ -41,7 +44,9 @@ export default function PolicyEdit() {
         <label className="f" style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
           <input type="checkbox" checked={p.repeat} onChange={e => setP({ ...p, repeat: e.target.checked })} />{t("pol.repeat")}</label>
         <button className="btn accent" onClick={save}>{t("a.save")}</button>
-        {id !== "new" && <button className="btn danger" onClick={async () => { await del("/policies/" + id); qc.invalidateQueries(); nav("/policies"); }}>{t("a.delete")}</button>}
+        {id !== "new" && <button className="btn danger" onClick={() => setConfirmDel(true)}>{t("a.delete")}</button>}
+        {confirmDel && <Confirm title={t("pol.delQ")} body={p.name} onNo={() => setConfirmDel(false)}
+          onYes={async () => { setConfirmDel(false); await del("/policies/" + id); qc.invalidateQueries(); nav("/policies"); }} />}
       </div>
 
       {p.steps.map((s, i) => (

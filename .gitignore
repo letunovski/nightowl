@@ -10,3 +10,6 @@ web/ui/dist
 *.exe~
 web/ui/shots
 nightowl.db*
+.taste-skill/
+*.db-shm
+*.db-wal

@@ -351,6 +351,18 @@ func (s *Store) UserByName(name string) (User, error) {
 	return u, err
 }
 
+func (s *Store) DeleteUser(id string) error {
+	s.exec(`DELETE FROM team_members WHERE user_id=?`, id)
+	s.exec(`DELETE FROM sessions WHERE user_id=?`, id)
+	_, err := s.exec(`DELETE FROM users WHERE id=?`, id)
+	return err
+}
+
+func (s *Store) DeleteSchedule(id string) error {
+	_, err := s.exec(`DELETE FROM schedules WHERE id=?`, id)
+	return err
+}
+
 // --- schedules ---
 
 func (s *Store) PutSchedule(sc Schedule) error {

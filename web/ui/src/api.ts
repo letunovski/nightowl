@@ -1,4 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "./components/Toasts";
 
 export type User = {
   id: string; name: string; email?: string; telegram_id?: string; phone?: string;
@@ -42,7 +43,9 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
   }
   if (!r.ok) {
     const e = await r.json().catch(() => ({}));
-    throw new Error(e.error || r.statusText);
+    const msg = e.error || r.statusText;
+    if (init?.method && init.method !== "GET") toast(msg, true);
+    throw new Error(msg);
   }
   return r.json();
 }

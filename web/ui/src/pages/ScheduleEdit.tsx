@@ -3,9 +3,10 @@ import { useParams, useNavigate } from "react-router-dom";
 import { get, post, del, Schedule, Spec, Layer,  User, useList } from "../api";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "../components/Toasts";
-import { days, minToHM, uname } from "../util";
+import { dow, minToHM, nameOf } from "../util";
 import Select from "../components/Select";
 import DateTime from "../components/DateTime";
+import { Confirm } from "../components/Modal";
 import { useLang, t } from "../i18n";
 
 const H = 3600e9;
@@ -20,12 +21,14 @@ export default function ScheduleEdit() {
   const [name, setName] = useState("");
   const [spec, setSpec] = useState<Spec>({ layers: [], overrides: [] });
   const [loaded, setLoaded] = useState(id === "new");
+  const [err, setErr] = useState("");
+  const [confirmDel, setConfirmDel] = useState(false);
 
   useEffect(() => {
-    if (id !== "new") get<Schedule>("/schedules/" + id).then(s => { setName(s.name); setSpec(s.spec); setLoaded(true); });
+    if (id !== "new") get<Schedule>("/schedules/" + id).then(s => { setName(s.name); setSpec(s.spec); setLoaded(true); }).catch(e => setErr(String(e)));
   }, [id]);
 
-  if (!loaded) return <div className="spin">{t("sch.loading")}</div>;
+  if (!loaded) return <div className="spin">{err || t("sch.loading")}</div>;
 
   const save = async () => {
     if (!name.trim()) { toast(t("sch.nameReq"), true); return; }
@@ -41,7 +44,9 @@ export default function ScheduleEdit() {
       <div className="tb">
         <input className="in" style={{ width: 240, fontWeight: 500 }} placeholder={t("sch.namePh")} value={name} onChange={e => setName(e.target.value)} />
         <button className="btn accent" onClick={save}>{t("a.save")}</button>
-        {id !== "new" && <button className="btn danger" onClick={rm}>{t("a.delete")}</button>}
+        {id !== "new" && <button className="btn danger" onClick={() => setConfirmDel(true)}>{t("a.delete")}</button>}
+        {confirmDel && <Confirm title={t("sch.delQ")} body={name} onNo={() => setConfirmDel(false)}
+          onYes={() => { setConfirmDel(false); rm(); }} />}
         <button className="btn" onClick={() => setSpec(s => ({ ...s, layers: [...s.layers, { anchor: new Date().toISOString(), period: 168 * H, users: [], windows: [] }] }))}>{t("sch.addLayer")}</button>
         <button className="btn" onClick={() => setSpec(s => ({ ...s, overrides: [...(s.overrides || []), { start: "", end: "", user: "" }] }))}>{t("oc.ovr")}</button>
       </div>
@@ -89,7 +94,7 @@ function LayerEd({ l, users, upd, rm }: { l: Layer; users: User[]; upd: (p: Part
       </div>
       <div className="frow"><span className="f">{t("sch.rotOrder")}</span>
         {l.users.map((u, j) => (
-          <span className="uchip" key={u + j}>{uname(u)}
+          <span className="uchip" key={u + j}>{nameOf(users)(u)}
             <button onClick={() => upd({ users: l.users.filter((_, k) => k !== j) })} aria-label={t("sch.remove")}>✕</button>
             {j < l.users.length - 1 && <button onClick={() => { const a = [...l.users];[a[j], a[j + 1]] = [a[j + 1], a[j]]; upd({ users: a }); }} aria-label={t("sch.moveDown")}>↓</button>}
           </span>))}
@@ -100,14 +105,24 @@ function LayerEd({ l, users, upd, rm }: { l: Layer; users: User[]; upd: (p: Part
         {(l.windows || []).map((w, i) => (
           <span className="uchip" key={i}>
             <Select value={String(w.weekday)} onChange={v => setWin(i, "weekday", +v)}
-              options={days.map((d, j) => ({ value: String(j), label: d }))} />
-            <input className="in xs" type="time" style={{ width: 82 }} value={minToHM(w.start_min)} onChange={e => { const [h, m] = e.target.value.split(":").map(Number); setWin(i, "start_min", h * 60 + m); }} />
+              options={Array.from({ length: 7 }, (_, j) => ({ value: String(j), label: dow(j) }))} />
+            <HM v={w.start_min} set={m => setWin(i, "start_min", m)} />
             –
-            <input className="in xs" type="time" style={{ width: 82 }} value={minToHM(w.end_min)} onChange={e => { const [h, m] = e.target.value.split(":").map(Number); setWin(i, "end_min", h * 60 + m); }} />
+            <HM v={w.end_min} set={m => setWin(i, "end_min", m)} />
             <button onClick={() => upd({ windows: (l.windows || []).filter((_, j) => j !== i) })}>✕</button>
           </span>))}
         <button className="btn xs" onClick={() => upd({ windows: [...(l.windows || []), { weekday: 1, start_min: 9 * 60, end_min: 18 * 60 }] })}>{t("sch.addWindow")}</button>
       </div>
     </div>
   );
+}
+
+// HH:MM free-typed input — no native time-picker chrome
+function HM({ v, set }: { v: number; set: (m: number) => void }) {
+  return <input className="in xs mono" style={{ width: 54 }} defaultValue={minToHM(v)} key={v}
+    onBlur={e => {
+      const m = e.target.value.match(/^(\d{1,2}):([0-5]\d)$/);
+      if (m) set(Math.min(1439, (+m[1]) * 60 + (+m[2])));
+      else e.target.value = minToHM(v);
+    }} />;
 }

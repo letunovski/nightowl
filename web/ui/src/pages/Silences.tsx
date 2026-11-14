@@ -4,6 +4,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "../components/Toasts";
 import { fmtT } from "../util";
 import Select from "../components/Select";
+import DateTime from "../components/DateTime";
+import { Confirm } from "../components/Modal";
 import { useLang, t } from "../i18n";
 
 export default function Silences() {
@@ -12,6 +14,8 @@ export default function Silences() {
   const [m, setM] = useState<Record<string, string>>({});
   const [comment, setComment] = useState("");
   const [mins, setMins] = useState(60);
+  const [start, setStart] = useState(new Date());
+  const [delS, setDelS] = useState<Silence | null>(null);
   useLang();
   const now = new Date();
 
@@ -28,24 +32,27 @@ export default function Silences() {
               <td className="muted">{s.comment || "—"}</td>
               <td className="mono muted" style={{ fontSize: 11 }}>{fmtT(s.starts_at)} → {fmtT(s.ends_at)}</td>
               <td><span className={"sev " + (active ? "warning" : "info")}>{active ? t("sil.active") : new Date(s.ends_at) <= now ? t("sil.expired") : t("sil.pending")}</span></td>
-              <td><button className="btn xs danger" onClick={async () => { await del("/silences/" + s.id); qc.invalidateQueries(); }}>✕</button></td>
+              <td><button className="btn xs danger" onClick={() => setDelS(s)}>✕</button></td>
             </tr>);
         })}</tbody>
       </table></div>
       <form className="form" onSubmit={async e => {
         e.preventDefault();
-        await post("/silences", { matchers: m, comment, starts_at: now.toISOString(), ends_at: new Date(now.getTime() + mins * 60e3).toISOString() });
-        toast(t("sil.created")); setM({}); setComment(""); qc.invalidateQueries();
+        await post("/silences", { matchers: m, comment, starts_at: start.toISOString(), ends_at: new Date(start.getTime() + mins * 60e3).toISOString() });
+        toast(t("sil.created")); setM({}); setComment(""); setStart(new Date()); qc.invalidateQueries();
       }}>
         <b>{t("sil.new")}</b>
         <input className="in xs" style={{ width: 200 }} placeholder={t("sil.matchPh")} required
           value={Object.entries(m).map(([k, v]) => `${k}=${v}`).join(",")}
           onChange={e => setM(Object.fromEntries(e.target.value.split(",").filter(Boolean).map(p => { const [k, ...r] = p.split("="); return [k.trim(), r.join("=").trim()]; })))} />
         <input className="in xs" placeholder={t("sil.comment")} value={comment} onChange={e => setComment(e.target.value)} />
+        <DateTime value={start} onChange={setStart} />
         <Select value={String(mins)} onChange={v => setMins(+v)}
           options={[30, 60, 120, 480, 1440].map(x => ({ value: String(x), label: x >= 60 ? x / 60 + "h" : x + "m" }))} />
         <button className="btn xs accent">{t("a.create")}</button>
       </form>
+      {delS && <Confirm title={t("sil.delQ")} body={delS.comment || Object.keys(delS.matchers).join(" ")} onNo={() => setDelS(null)}
+        onYes={async () => { await del("/silences/" + delS.id); setDelS(null); qc.invalidateQueries(); }} />}
     </>
   );
 }

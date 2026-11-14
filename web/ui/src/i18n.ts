@@ -198,6 +198,54 @@ addDict({
   "oc.schedules":{ zh: "排班数", es: "horarios", de: "dienstpläne" },
 });
 
+addDict({
+  // queue table + escalation column
+  "q.sev":       { en: "sev", ru: "уров", zh: "级别", es: "sev", de: "sev" },
+  "q.alert":     { en: "alert", ru: "алерт", zh: "告警", es: "alerta", de: "alarm" },
+  "q.svc":       { en: "service", ru: "сервис", zh: "服务", es: "servicio", de: "dienst" },
+  "q.age":       { en: "age", ru: "возраст", zh: "时长", es: "edad", de: "alter" },
+  "q.esc":       { en: "escalation", ru: "эскалация", zh: "升级", es: "escalación", de: "eskalation" },
+  "q.step":      { en: "step", ru: "шаг", zh: "步骤", es: "paso", de: "schritt" },
+  "q.nextIn":    { en: "next in", ru: "след. через", zh: "下一步", es: "sig. en", de: "nächster in" },
+  "q.exhausted": { en: "exhausted, awaiting human", ru: "исчерпано, ждёт человека", zh: "已用尽，等待人工", es: "agotada, esperando humano", de: "erschöpft, wartet auf mensch" },
+  "q.noPol":     { en: "no escalation policy", ru: "нет политики эскалации", zh: "无升级策略", es: "sin política de escalación", de: "keine eskalationsrichtlinie" },
+  "q.ackedBy":   { en: "acked by", ru: "подтв.", zh: "确认人", es: "ack de", de: "best. von" },
+  "q.keys":      { en: "j/k nav · enter open · a ack · r resolve · x silence", ru: "j/k выбор · enter открыть · a подтв · r решить · x заглуш", zh: "j/k 移动 · enter 打开 · a 确认 · r 解决 · x 静默", es: "j/k nav · enter abrir · a ack · r resolver · x silenciar", de: "j/k nav · enter öffnen · a best. · r lösen · x stumm" },
+  "a.del":       { en: "del", ru: "удал", zh: "删", es: "borrar", de: "lösch" },
+  "sel.empty":   { en: "nothing here", ru: "пусто", zh: "空", es: "nada aquí", de: "nichts hier" },
+  // drawer
+  "dw.stacked":  { en: "another drawer underneath", ru: "под этой ещё одна панель", zh: "下面还有一层抽屉", es: "otro panel debajo", de: "weiteres panel darunter" },
+  "dw.allFailed":{ en: "all attempts failed", ru: "все попытки провалились", zh: "全部失败", es: "todos los intentos fallaron", de: "alle versuche fehlgeschlagen" },
+  // incident drawer
+  "incd.openAlert": { en: "open alert", ru: "открыть алерт", zh: "打开告警", es: "abrir alerta", de: "alarm öffnen" },
+  "incd.unlinked":  { en: "alert unlinked", ru: "алерт отвязан", zh: "已解除关联", es: "alerta desvinculada", de: "alarm getrennt" },
+  "incd.resQ":      { en: "resolve incident?", ru: "закрыть инцидент?", zh: "解决事件？", es: "¿resolver incidente?", de: "vorfall lösen?" },
+  "incd.stillFiring": { en: "linked alert(s) still firing — resolve anyway?", ru: "связанные алерты ещё горят — всё равно закрыть?", zh: "关联告警仍在触发——仍要解决？", es: "alerta(s) vinculada(s) aún activa(s) — ¿resolver igual?", de: "verknüpfte alarme noch aktiv — trotzdem lösen?" },
+  "incd.resAnyway": { en: "resolve anyway", ru: "всё равно закрыть", zh: "仍然解决", es: "resolver igual", de: "trotzdem lösen" },
+  // deliveries
+  "dl.fCh":  { en: "channel", ru: "канал", zh: "渠道", es: "canal", de: "kanal" },
+  "dl.fSt":  { en: "status", ru: "статус", zh: "状态", es: "estado", de: "status" },
+  "dl.all":  { en: "all", ru: "все", zh: "全部", es: "todos", de: "alle" },
+  "dl.gone": { en: "(group deleted)", ru: "(группа удалена)", zh: "(已删除)", es: "(grupo borrado)", de: "(gruppe gelöscht)" },
+  // destructive confirms
+  "usr.delQ": { en: "delete user?", ru: "удалить пользователя?", zh: "删除用户？", es: "¿borrar usuario?", de: "nutzer löschen?" },
+  "tm.delQ":  { en: "delete team?", ru: "удалить команду?", zh: "删除团队？", es: "¿borrar equipo?", de: "team löschen?" },
+  "sch.delQ": { en: "delete schedule?", ru: "удалить расписание?", zh: "删除排班？", es: "¿borrar horario?", de: "dienstplan löschen?" },
+  "pol.delQ": { en: "delete policy?", ru: "удалить политику?", zh: "删除策略？", es: "¿borrar política?", de: "richtlinie löschen?" },
+  "sil.delQ": { en: "delete silence?", ru: "удалить заглушку?", zh: "删除静默？", es: "¿borrar silencio?", de: "stummschaltung löschen?" },
+  // de polish — no english loanwords
+  "dw.exhausted":    { de: "keine schritte mehr — mensch nötig" },
+  "pal.newPol":      { de: "neue richtlinie" },
+  "dw.noPolAttached":{ de: "keine richtlinie verknüpft" },
+  "dw.kv.fingerprint":{ de: "fingerabdruck" },
+  // contact labels missing in some locales
+  "usr.telegram":   { zh: "telegram", ru: "телеграм", es: "telegram" },
+  "usr.telegramId": { zh: "telegram id", ru: "telegram id", es: "telegram id" },
+  "usr.email":      { zh: "邮箱", ru: "почта", es: "email" },
+  "me.tg":          { zh: "telegram id", ru: "telegram id", es: "telegram id", de: "telegram id" },
+  "me.tgPh":        { en: "chat id", ru: "chat id", zh: "chat id", es: "chat id", de: "chat id" },
+});
+
 export function useLang(): Lang {
   const [, force] = useState(0);
   useEffect(() => {

@@ -1,14 +1,17 @@
 import { useEffect, useRef } from "react";
+import { t } from "../i18n";
 
 export default function Modal({ title, onClose, children, w = 380 }: {
   title: string; onClose: () => void; children: React.ReactNode; w?: number;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
-    document.addEventListener("keydown", esc);
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") { e.stopImmediatePropagation(); onClose(); }
+    };
+    document.addEventListener("keydown", esc, true);
     ref.current?.querySelector<HTMLElement>("input,button")?.focus();
-    return () => document.removeEventListener("keydown", esc);
+    return () => document.removeEventListener("keydown", esc, true);
   }, [onClose]);
   return (
     <div className="m-scrim" onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
@@ -18,5 +21,19 @@ export default function Modal({ title, onClose, children, w = 380 }: {
         <div className="m-body">{children}</div>
       </div>
     </div>
+  );
+}
+
+export function Confirm({ title, body, yes, onYes, onNo }: {
+  title: string; body: string; yes?: string; onYes: () => void; onNo: () => void;
+}) {
+  return (
+    <Modal title={title} onClose={onNo} w={340}>
+      <div style={{ fontSize: 12.5, color: "var(--text-2)" }}>{body}</div>
+      <div className="m-foot">
+        <button className="btn xs" onClick={onNo}>{t("a.cancel")}</button>
+        <button className="btn xs danger" onClick={onYes}>{yes || t("a.delete")}</button>
+      </div>
+    </Modal>
   );
 }

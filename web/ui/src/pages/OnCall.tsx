@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Oncall, Schedule, Shift, User, useList, get, post } from "../api";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { fmtT, fmtHM, userColor, uname, days } from "../util";
+import { fmtT, fmtD, fmtHM, userColor, nameOf, dow } from "../util";
 import { toast } from "../components/Toasts";
 import Select from "../components/Select";
 import Modal from "../components/Modal";
@@ -33,7 +33,7 @@ export default function OnCall() {
           <button className="btn xs" onClick={() => setOffset(o => o - 1)}>‹</button>
           <button className="btn xs" onClick={() => setOffset(0)}>{t("oc.today")}</button>
           <button className="btn xs" onClick={() => setOffset(o => o + 1)}>›</button>
-          <span className="mono muted">{fmtT(monday.toISOString())} →</span>
+          <span className="mono muted">{fmtD(monday)} – {fmtD(new Date(monday.getTime() + 6 * DAY))}</span>
         </div>
         <span className="muted"><b>{(schedules.data || []).length}</b> {t("oc.schedules")}</span>
       </div>
@@ -42,7 +42,7 @@ export default function OnCall() {
           return (
             <div className="card" key={oc.schedule_id}>
               <h3>{oc.schedule_name}</h3>
-              <div className="who"><span className="usw" style={{ background: userColor(oc.user) }} />{oc.user ? uname(oc.user) : <span className="none">{t("oc.nobody")}</span>}</div>
+              <div className="who"><span className="usw" style={{ background: userColor(oc.user) }} />{oc.user ? nameOf(users.data)(oc.user) : <span className="none">{t("oc.nobody")}</span>}</div>
               <div className="next">{t("oc.handoff")} → <b>{fmtT(oc.next_handoff)}</b></div>
               <div style={{ display: "flex", gap: 6 }}>
                 <button className="btn xs ghost" onClick={() => setOvrId(oc.schedule_id)}>{t("oc.ovr")}</button>
@@ -69,17 +69,20 @@ function WeekCal({ s, from, to, monday, ovrUsers }: { s: Schedule; from: string;
   const qc = useQueryClient();
   const nav = useNavigate();
   const [ovr, setOvr] = useState<{ day?: Date } | null>(null);
-  const cols: { d: Date; blks: Shift[] }[] = Array.from({ length: 7 }, (_, i) => ({
-    d: new Date(monday.getTime() + i * DAY), blks: [],
-  }));
+  // a shift lands in every day-column it overlaps, clipped to that day —
+  // otherwise a mon→thu shift renders as if only monday is staffed
+  const cols: { d: Date; blks: { sh: Shift; s: Date; e: Date; contIn: boolean; contOut: boolean }[] }[] =
+    Array.from({ length: 7 }, (_, i) => ({ d: new Date(monday.getTime() + i * DAY), blks: [] }));
   for (const sh of shifts.data || []) {
     const st = new Date(sh.start), en = new Date(sh.end);
     if (en <= cols[0].d || st >= new Date(monday.getTime() + 7 * DAY)) continue;
     for (const c of cols) {
       const d0 = c.d, d1 = new Date(c.d.getTime() + DAY);
-      if (st < d1 && en > d0) { c.blks.push(sh); break; }
+      if (st < d1 && en > d0)
+        c.blks.push({ sh, s: st > d0 ? st : d0, e: en < d1 ? en : d1, contIn: st < d0, contOut: en > d1 });
     }
   }
+  for (const c of cols) c.blks.sort((a, b) => +a.s - +b.s);
   const today = new Date();
   return (
     <div className="week">
@@ -94,13 +97,15 @@ function WeekCal({ s, from, to, monday, ovrUsers }: { s: Schedule; from: string;
           <div key={c.d.toISOString()} title={t("oc.clickDay")}
             className={"calcol" + (c.d.toDateString() === today.toDateString() ? " today" : c.d < today ? " dim" : "")}
             onClick={() => setOvr({ day: c.d })}>
-            <div className="calh">{days[c.d.getDay()]} {c.d.getDate()}</div>
-            {c.blks.map((sh, i) => (
-              <div className={"blk" + (sh.layer === -1 ? " ovr" : "")} key={i} style={{ borderLeftColor: userColor(sh.user) }}>
-                <span className="blk-u">{uname(sh.user)}{sh.layer === -1 && <i className="ovrtag">ovr</i>}</span>
-                <span className="blk-t mono">{fmtHM(sh.start)}–{fmtHM(sh.end)}</span>
-              </div>
-            ))}
+            <div className="calh">{dow(c.d.getDay())} {c.d.getDate()}</div>
+            {c.blks.map((b, i) => {
+              const eh = b.e.getHours() === 0 && b.e.getMinutes() === 0 ? "24:00" : fmtHM(b.e);
+              return (
+                <div className={"blk" + (b.sh.layer === -1 ? " ovr" : "")} key={i} style={{ borderLeftColor: userColor(b.sh.user) }}>
+                  <span className="blk-u">{nameOf(ovrUsers)(b.sh.user)}{b.sh.layer === -1 && <i className="ovrtag">ovr</i>}</span>
+                  <span className="blk-t mono">{b.contIn ? "‹" : ""}{fmtHM(b.s)}–{eh}{b.contOut ? "›" : ""}</span>
+                </div>);
+            })}
           </div>
         ))}
       </div>

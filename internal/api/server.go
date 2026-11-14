@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strings"
 	"time"
 
 	"golang.org/x/crypto/bcrypt"
@@ -41,17 +42,23 @@ func (s *Server) routes() {
 	a.HandleFunc("POST /api/v0/logout", s.logout)
 	a.HandleFunc("GET /api/v0/users", s.listUsers)
 	a.HandleFunc("POST /api/v0/users", s.putUser)
+	a.HandleFunc("DELETE /api/v0/users/{id}", s.deleteUser)
 	a.HandleFunc("GET /api/v0/teams", s.listTeams)
 	a.HandleFunc("POST /api/v0/teams", s.putTeam)
 	a.HandleFunc("DELETE /api/v0/teams/{id}", s.deleteTeam)
 	a.HandleFunc("GET /api/v0/schedules", s.listSchedules)
 	a.HandleFunc("POST /api/v0/schedules", s.putSchedule)
+	a.HandleFunc("POST /api/v0/schedules/{id}", s.putSchedule)
+	a.HandleFunc("DELETE /api/v0/schedules/{id}", s.deleteSchedule)
 	a.HandleFunc("GET /api/v0/schedules/{id}", s.getSchedule)
 	a.HandleFunc("GET /api/v0/schedules/{id}/who", s.scheduleWho)
 	a.HandleFunc("GET /api/v0/schedules/{id}/shifts", s.scheduleShifts)
 	a.HandleFunc("POST /api/v0/schedules/{id}/overrides", s.addOverride)
 	a.HandleFunc("GET /api/v0/policies", s.listPolicies)
 	a.HandleFunc("POST /api/v0/policies", s.putPolicy)
+	a.HandleFunc("GET /api/v0/policies/{id}", s.getPolicy)
+	a.HandleFunc("POST /api/v0/policies/{id}", s.putPolicy)
+	a.HandleFunc("DELETE /api/v0/policies/{id}", s.deletePolicy)
 	a.HandleFunc("GET /api/v0/groups", s.listGroups)
 	a.HandleFunc("GET /api/v0/groups/{id}", s.getGroup)
 	a.HandleFunc("POST /api/v0/groups/{id}/ack", s.ackGroup)
@@ -114,6 +121,19 @@ func (s *Server) listUsers(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, us)
 }
 
+// adminOnly lets the request through when auth is off or the caller is an admin.
+func (s *Server) adminOnly(w http.ResponseWriter, r *http.Request) bool {
+	if !s.St.AuthEnabled() {
+		return true
+	}
+	me, err := s.sessionUser(r)
+	if err != nil || me.Role != "admin" {
+		writeErr(w, 403, errors.New("admin required"))
+		return false
+	}
+	return true
+}
+
 func (s *Server) putUser(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		store.User
@@ -124,7 +144,30 @@ func (s *Server) putUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	u := in.User
+	if s.St.AuthEnabled() {
+		if me, err := s.sessionUser(r); err == nil && me.Role != "admin" {
+			// members may only edit themselves and can never change their role
+			if u.ID == "" || u.ID != me.ID {
+				writeErr(w, 403, errors.New("admin required"))
+				return
+			}
+			u.Role = me.Role
+		}
+	}
 	if u.ID == "" {
+		// derive a readable id — schedule blocks render it via uname()
+		u.ID = "usr_" + strings.Map(func(r rune) rune {
+			switch {
+			case r >= 'a' && r <= 'z', r >= '0' && r <= '9', r == '-', r == '_':
+				return r
+			case r >= 'A' && r <= 'Z':
+				return r + 32
+			default:
+				return -1
+			}
+		}, u.Name)
+	}
+	if u.ID == "usr_" {
 		u.ID = s.id("usr")
 	}
 	if u.Name == "" {
@@ -150,7 +193,29 @@ func (s *Server) putUser(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, u)
 }
 
+func (s *Server) deleteUser(w http.ResponseWriter, r *http.Request) {
+	if !s.adminOnly(w, r) {
+		return
+	}
+	if err := s.St.DeleteUser(r.PathValue("id")); err != nil {
+		writeErr(w, 500, err)
+		return
+	}
+	writeJSON(w, map[string]bool{"deleted": true})
+}
+
 // --- schedules ---
+
+func (s *Server) deleteSchedule(w http.ResponseWriter, r *http.Request) {
+	if !s.adminOnly(w, r) {
+		return
+	}
+	if err := s.St.DeleteSchedule(r.PathValue("id")); err != nil {
+		writeErr(w, 500, err)
+		return
+	}
+	writeJSON(w, map[string]bool{"deleted": true})
+}
 
 func (s *Server) listSchedules(w http.ResponseWriter, r *http.Request) {
 	scs, err := s.St.Schedules()
@@ -171,10 +236,16 @@ func (s *Server) getSchedule(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) putSchedule(w http.ResponseWriter, r *http.Request) {
+	if !s.adminOnly(w, r) {
+		return
+	}
 	var sc store.Schedule
 	if err := s.decode(r, &sc); err != nil {
 		writeErr(w, 400, err)
 		return
+	}
+	if sc.ID == "" {
+		sc.ID = r.PathValue("id")
 	}
 	if sc.ID == "" {
 		sc.ID = s.id("sch")
@@ -262,10 +333,16 @@ func (s *Server) listPolicies(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) putPolicy(w http.ResponseWriter, r *http.Request) {
+	if !s.adminOnly(w, r) {
+		return
+	}
 	var p store.Policy
 	if err := s.decode(r, &p); err != nil {
 		writeErr(w, 400, err)
 		return
+	}
+	if p.ID == "" {
+		p.ID = r.PathValue("id")
 	}
 	if p.ID == "" {
 		p.ID = s.id("pol")
@@ -275,6 +352,26 @@ func (s *Server) putPolicy(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, p)
+}
+
+func (s *Server) getPolicy(w http.ResponseWriter, r *http.Request) {
+	p, err := s.St.Policy(r.PathValue("id"))
+	if err != nil {
+		writeErr(w, 404, err)
+		return
+	}
+	writeJSON(w, p)
+}
+
+func (s *Server) deletePolicy(w http.ResponseWriter, r *http.Request) {
+	if !s.adminOnly(w, r) {
+		return
+	}
+	if err := s.St.DeletePolicy(r.PathValue("id")); err != nil {
+		writeErr(w, 500, err)
+		return
+	}
+	writeJSON(w, map[string]bool{"deleted": true})
 }
 
 // --- groups ---

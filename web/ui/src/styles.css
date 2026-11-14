@@ -473,3 +473,24 @@ input[type=checkbox]:checked::after { content: ""; position: absolute; left: 4px
 .dt-quick button { padding: 3px 6px; font-size: 10.5px; border: 1px solid var(--line-2); border-radius: 4px;
   background: none; color: var(--text-3); cursor: pointer; font-family: var(--font-mono); }
 .dt-quick button:hover { border-color: var(--accent); color: var(--text); }
+
+/* audit fixes */
+.row-actions { opacity: 0.75; }
+tr.row:hover .row-actions { opacity: 1; }
+.dl-err { display: inline-block; margin-left: 6px; font: 400 10.5px var(--font-mono);
+  color: var(--text-3); max-width: 340px; overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; vertical-align: bottom; }
+.dw-depth { font-size: 10px; color: var(--text-3); border: 1px solid var(--line);
+  border-radius: 4px; padding: 0 4px; margin-right: 2px; }
+.inctag { display: inline-block; margin-left: 6px; font: 600 9px var(--font-mono);
+  color: var(--accent); border: 1px solid var(--accent); border-radius: 3px;
+  padding: 0 3px; vertical-align: 1px; }
+.step.fail .step-dot { background: var(--firing); box-shadow: none; }
+.linked-row:hover { background: var(--sunken); border-radius: 4px; }
+/* keep datetime buttons at xs height inside dense form rows */
+.frow .vsel.dt .sel-btn, .form .vsel.dt .sel-btn, .uchip .vsel.dt .sel-btn {
+  height: 20px; font-size: 10.5px; padding: 0 6px; }
+/* login show-password — sit beside the input instead of overlapping it */
+.pass-wrap { position: static; display: flex; align-items: center; gap: 6px; }
+.pass-wrap .in { flex: 1; padding-right: 8px; }
+.pass-eye { position: static; transform: none; flex-shrink: 0; }

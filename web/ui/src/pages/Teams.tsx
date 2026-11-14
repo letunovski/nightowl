@@ -3,6 +3,7 @@ import { Team, User, useList, post, del } from "../api";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "../components/Toasts";
 import Select from "../components/Select";
+import { Confirm } from "../components/Modal";
 import { useLang, t } from "../i18n";
 
 export default function Teams() {
@@ -11,6 +12,7 @@ export default function Teams() {
   const qc = useQueryClient();
   const [name, setName] = useState("");
   const [pick, setPick] = useState<string[]>([]);
+  const [delT, setDel] = useState<Team | null>(null);
   useLang();
   const un = (id: string) => users.data?.find(u => u.id === id)?.name || id;
   const setMembers = async (team: Team, ids: string[]) => {
@@ -32,7 +34,7 @@ export default function Teams() {
               <Select value="" placeholder={t("tm.addMember")}
                 options={(users.data || []).filter(u => !team.user_ids.includes(u.id)).map(u => ({ value: u.id, label: u.name }))}
                 onChange={v => { if (v) setMembers(team, [...team.user_ids, v]); }} /></td>
-            <td><button className="btn xs danger" onClick={async () => { await del("/teams/" + team.id); qc.invalidateQueries(); }}>✕</button></td>
+            <td><button className="btn xs danger" onClick={() => setDel(team)}>✕</button></td>
           </tr>))}</tbody>
       </table></div>
       <form className="form" onSubmit={async e => {
@@ -49,6 +51,8 @@ export default function Teams() {
         <button className="btn xs accent">{t("a.create")}</button>
       </form>
       <div className="muted" style={{ fontSize: 11, marginTop: 10 }}>{t("tm.hint")}</div>
+      {delT && <Confirm title={t("tm.delQ")} body={delT.name} onNo={() => setDel(null)}
+        onYes={async () => { await del("/teams/" + delT.id); setDel(null); qc.invalidateQueries(); }} />}
     </>
   );
 }
