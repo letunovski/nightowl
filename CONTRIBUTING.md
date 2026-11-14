@@ -44,3 +44,8 @@ repro steps, `nightowl.log` excerpt, and what you expected. security reports —
 ## license
 
 AGPL-3.0 — contributions are AGPL-3.0.
+
+## commits
+
+- short human subjects, lower-case is fine
+- no tool/AI attribution, no `Co-Authored-By` bots, no generated footers
