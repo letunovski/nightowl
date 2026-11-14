@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { post } from "../api";
+import Logo from "../components/Logo";
 
 export default function Login() {
   const nav = useNavigate();
@@ -20,13 +21,14 @@ export default function Login() {
     <div className="login-page">
       <form className="login-card" onSubmit={submit}>
         <div className="brand">
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 3" /></svg>
-          <span>nightowl</span>
+          <span className="mark"><Logo size={22} /></span>
+          <span className="word">nightowl<small>on-call console</small></span>
         </div>
         <input className="in" placeholder="username" value={name} onChange={e => setName(e.target.value)} autoFocus autoComplete="username" />
         <input className="in" type="password" placeholder="password" value={pass} onChange={e => setPass(e.target.value)} autoComplete="current-password" />
         <div className="login-err">{err}</div>
         <button className="btn accent" type="submit">sign in</button>
+        <div className="login-foot">self-hosted · agpl-3.0</div>
       </form>
     </div>
   );

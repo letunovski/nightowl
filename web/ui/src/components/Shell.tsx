@@ -5,14 +5,16 @@ import { get, post, fireTest } from "../api";
 import Palette from "./Palette";
 import Toasts, { toast } from "./Toasts";
 
-const NAV: [string, { to: string; label: string }[]][] = [
-  ["operate", [{ to: "/queue", label: "Queue" }, { to: "/oncall", label: "On-call" }]],
+import Logo, { icons } from "./Logo";
+
+const NAV: [string, { to: string; label: string; icon: keyof typeof icons }[]][] = [
+  ["operate", [{ to: "/queue", label: "Queue", icon: "queue" }, { to: "/oncall", label: "On-call", icon: "oncall" }]],
   ["configure", [
-    { to: "/schedules", label: "Schedules" }, { to: "/policies", label: "Policies" },
-    { to: "/users", label: "Users" }, { to: "/teams", label: "Teams" },
-    { to: "/silences", label: "Silences" }, { to: "/integrations", label: "Integrations" },
+    { to: "/schedules", label: "Schedules", icon: "schedules" }, { to: "/policies", label: "Policies", icon: "policies" },
+    { to: "/users", label: "Users", icon: "users" }, { to: "/teams", label: "Teams", icon: "teams" },
+    { to: "/silences", label: "Silences", icon: "silences" }, { to: "/integrations", label: "Integrations", icon: "integrations" },
   ]],
-  ["observe", [{ to: "/deliveries", label: "Deliveries" }, { to: "/reports", label: "Reports" }, { to: "/import", label: "Import" }]],
+  ["observe", [{ to: "/deliveries", label: "Deliveries", icon: "deliveries" }, { to: "/reports", label: "Reports", icon: "reports" }, { to: "/import", label: "Import", icon: "import" }]],
 ];
 const VIEWIDX = NAV.flatMap(([, items]) => items.map(i => i.to));
 
@@ -43,16 +45,16 @@ export default function Shell() {
     <div className="shell">
       <aside className="side">
         <div className="brand">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 3" /></svg>
-          <span>nightowl</span>
+          <span className="mark"><Logo /></span>
+          <span className="word">nightowl<small>on-call</small></span>
         </div>
         <nav aria-label="Main navigation">
           {NAV.map(([sec, items]) => (
             <div key={sec}>
               <div className="nav-sec">{sec}</div>
-              {items.map(({ to, label }) => (
+              {items.map(({ to, label, icon }) => (
                 <NavLink key={to} to={to} className={({ isActive }) => "nav-btn" + (isActive ? " active" : "")}>
-                  <span>{label}</span><kbd>{VIEWIDX.indexOf(to) + 1}</kbd>
+                  {icons[icon]}<span>{label}</span><kbd>{VIEWIDX.indexOf(to) + 1}</kbd>
                 </NavLink>
               ))}
             </div>
