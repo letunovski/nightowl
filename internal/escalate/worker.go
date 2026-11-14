@@ -1,0 +1,166 @@
+package escalate
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"time"
+
+	"github.com/nightowl-sh/nightowl/internal/alerts"
+	"github.com/nightowl-sh/nightowl/internal/notify"
+	"github.com/nightowl-sh/nightowl/internal/store"
+)
+
+// Dispatcher turns a step Target into a concrete delivery and logs
+// every attempt to notification_log.
+type Dispatcher struct {
+	St       *store.Store
+	Channels map[string]notify.Channel
+}
+
+func (d Dispatcher) Dispatch(ctx context.Context, g alerts.Group, t store.Target, n notify.Notification) error {
+	var ch, to string
+	switch t.Kind {
+	case "schedule", "user":
+		uid := t.UserID
+		if t.Kind == "schedule" {
+			sc, err := d.St.Schedule(t.ScheduleID)
+			if err != nil {
+				return fmt.Errorf("schedule %s: %w", t.ScheduleID, err)
+			}
+			u, ok := sc.Spec.Who(time.Now())
+			if !ok {
+				return fmt.Errorf("schedule %s: nobody on call", sc.Name)
+			}
+			uid = string(u)
+		}
+		u, err := d.St.User(uid)
+		if err != nil {
+			return fmt.Errorf("user %s: %w", uid, err)
+		}
+		ch, to = "log", u.Name
+		if u.TelegramID != "" {
+			ch, to = "telegram", u.TelegramID
+		}
+	default:
+		ch, to = t.Kind, t.To
+	}
+	return d.send(ctx, g, n, ch, to)
+}
+
+func (d Dispatcher) send(ctx context.Context, g alerts.Group, n notify.Notification, ch, to string) error {
+	c, ok := d.Channels[ch]
+	if !ok {
+		return fmt.Errorf("unknown channel %q", ch)
+	}
+	err := c.Send(ctx, n, to)
+	status, msg := "ok", ""
+	if err != nil {
+		status, msg = "error", err.Error()
+	}
+	if lerr := d.St.LogNotify(g.ID, n.Step, ch, to, status, msg); lerr != nil {
+		log.Printf("notification_log write failed: %v", lerr)
+	}
+	return err
+}
+
+// Worker advances due escalations on a ticker.
+type Worker struct {
+	St       *store.Store
+	D        Dispatcher
+	Interval time.Duration
+	Now      func() time.Time
+}
+
+func (w *Worker) Run(ctx context.Context) {
+	if w.Interval <= 0 {
+		w.Interval = 2 * time.Second
+	}
+	if w.Now == nil {
+		w.Now = time.Now
+	}
+	t := time.NewTicker(w.Interval)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			if err := w.Tick(ctx); err != nil {
+				log.Printf("escalation tick: %v", err)
+			}
+		}
+	}
+}
+
+func (w *Worker) Tick(ctx context.Context) error {
+	now := w.Now()
+	groups, err := w.St.DueGroups(now)
+	if err != nil {
+		return err
+	}
+	if len(groups) == 0 {
+		return nil
+	}
+	policies, err := w.St.Policies()
+	if err != nil {
+		return err
+	}
+	byID := map[string]store.Policy{}
+	for _, p := range policies {
+		byID[p.ID] = p
+	}
+	silences, err := w.St.Silences()
+	if err != nil {
+		return err
+	}
+	for _, g := range groups {
+		if g.Silenced(now) || silencedByMatchers(g.Labels, silences, now) {
+			continue
+		}
+		p, ok := byID[g.PolicyID]
+		if !ok || len(p.Steps) == 0 {
+			continue
+		}
+		targets, waitSec, done := store.Advance(p, g.StepIndex)
+		n := notify.Notification{
+			GroupID: g.ID, Title: g.Title, Service: g.Service,
+			Severity: g.Severity, Step: g.StepIndex,
+			Body: fmt.Sprintf("%s — step %d of %d (alerts: %d)", g.Title, g.StepIndex+1, len(p.Steps), g.AlertCount),
+		}
+		for _, tgt := range targets {
+			if err := w.D.Dispatch(ctx, g, tgt, n); err != nil {
+				log.Printf("escalate %s step %d: %v", g.ID, g.StepIndex, err)
+			}
+		}
+		if done {
+			g.StepDueAt = time.Time{} // escalated fully; stays firing until human acts
+		} else {
+			g.StepIndex++
+			g.StepDueAt = now.Add(time.Duration(waitSec) * time.Second)
+		}
+		if err := w.St.PutGroup(g); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func silencedByMatchers(labels map[string]string, silences []store.Silence, now time.Time) bool {
+	for _, si := range silences {
+		if now.Before(si.StartsAt) || !now.Before(si.EndsAt) {
+			continue
+		}
+		match := len(si.Matchers) > 0
+		for k, v := range si.Matchers {
+			if labels[k] != v {
+				match = false
+				break
+			}
+		}
+		if match {
+			return true
+		}
+	}
+	return false
+}

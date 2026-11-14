@@ -1,17 +1,55 @@
 package main
 
 import (
+	"context"
 	"flag"
 	"log"
 	"net/http"
+	"os"
 
 	"github.com/nightowl-sh/nightowl/internal/api"
+	"github.com/nightowl-sh/nightowl/internal/app"
+	"github.com/nightowl-sh/nightowl/internal/escalate"
+	"github.com/nightowl-sh/nightowl/internal/notify"
+	"github.com/nightowl-sh/nightowl/internal/store"
+	"github.com/nightowl-sh/nightowl/web"
 )
 
 func main() {
 	addr := flag.String("addr", ":8080", "listen address")
+	dbPath := flag.String("db", "nightowl.db", "sqlite path (:memory: for ephemeral)")
+	demo := flag.Bool("demo", false, "seed demo data (users, schedule, policy, live alerts)")
 	flag.Parse()
 
-	log.Printf("nightowl listening on %s", *addr)
-	log.Fatal(http.ListenAndServe(*addr, api.NewMux()))
+	st, err := store.Open(*dbPath)
+	if err != nil {
+		log.Fatalf("open db: %v", err)
+	}
+	defer st.Close()
+
+	logger := log.New(os.Stdout, "nightowl ", log.LstdFlags)
+	channels := map[string]notify.Channel{
+		"log":      notify.Log{L: logger},
+		"webhook":  notify.Webhook{},
+		"ntfy":     notify.Ntfy{},
+		"telegram": notify.Telegram{Token: os.Getenv("NIGHTOWL_TELEGRAM_TOKEN")},
+	}
+	worker := &escalate.Worker{St: st, D: escalate.Dispatcher{St: st, Channels: channels}}
+	go worker.Run(context.Background())
+
+	if *demo {
+		if err := app.SeedDemo(st); err != nil {
+			log.Fatalf("demo seed: %v", err)
+		}
+		logger.Println("demo data loaded")
+	}
+
+	srv := api.New(st)
+	mux := http.NewServeMux()
+	mux.Handle("/api/", srv)
+	mux.Handle("/healthz", srv)
+	mux.Handle("/", web.Handler())
+
+	logger.Printf("listening on %s (db=%s)", *addr, *dbPath)
+	log.Fatal(http.ListenAndServe(*addr, mux))
 }
