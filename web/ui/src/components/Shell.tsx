@@ -5,7 +5,7 @@ import { get, post, Oncall } from "../api";
 import { uname } from "../util";
 import Palette from "./Palette";
 import Toasts from "./Toasts";
-import { useLang, setLang, t } from "../i18n";
+import { useLang, t } from "../i18n";
 
 import { icons } from "./Logo";
 
@@ -24,7 +24,7 @@ const VIEWIDX = NAV.flatMap(([, items]) => items.map(i => i.to));
 export default function Shell() {
   const loc = useLocation();
   const nav = useNavigate();
-  const lang = useLang();
+  useLang();
   const [pal, setPal] = useState(false);
   const me = useQuery({ queryKey: ["me"], queryFn: () => get<{ auth_required: boolean; user?: { name: string } }>("/me") });
 
@@ -72,10 +72,6 @@ export default function Shell() {
           <div className="top-actions">
             <OncallPill />
             <span className="mono muted" style={{ fontSize: 11 }}><Clock /></span>
-            <div className="langsw" role="group" aria-label="language">
-              <button className={lang === "en" ? "on" : ""} onClick={() => setLang("en")}>EN</button>
-              <button className={lang === "ru" ? "on" : ""} onClick={() => setLang("ru")}>RU</button>
-            </div>
             <button className="searchbox" onClick={() => setPal(true)}>
               <svg viewBox="0 0 16 16" width="12" height="12"><circle cx="7" cy="7" r="4.5" fill="none" stroke="currentColor" strokeWidth="1.5" /><path d="M10.5 10.5L14 14" stroke="currentColor" strokeWidth="1.5" /></svg>
               <span>{t("search")}</span><kbd>Ctrl K</kbd>

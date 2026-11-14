@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { Group, Policy, Schedule, Stats, useList, post, del } from "../api";
 import { age, until, isZero, fmtSecs } from "../util";
 import Drawer from "../components/Drawer";
+import IncidentDrawer from "../components/IncidentDrawer";
 import { toast } from "../components/Toasts";
 import { useLang, t } from "../i18n";
 
@@ -15,6 +16,7 @@ export default function Queue() {
   const [filter, setFilter] = useState("open");
   const [q, setQ] = useState("");
   const [detail, setDetail] = useState<string | null>(null);
+  const [inc, setInc] = useState<string | null>(null);
   const [sel, setSel] = useState(0);
   useLang();
 
@@ -116,7 +118,9 @@ export default function Queue() {
             );
           })}</tbody></table></div>
       )}
-      {detail && <Drawer id={detail} policies={policies.data || []} schedules={schedules.data || []} close={() => setDetail(null)} />}
+      {detail && <Drawer id={detail} policies={policies.data || []} schedules={schedules.data || []}
+        close={() => setDetail(null)} onInc={setInc} />}
+      {inc && <IncidentDrawer id={inc} close={() => setInc(null)} />}
     </>
   );
 }

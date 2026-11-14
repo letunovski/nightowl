@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { post } from "../api";
-import { useLang, setLang, t } from "../i18n";
+import { useLang, t } from "../i18n";
 
 export default function Login() {
   const nav = useNavigate();
-  const lang = useLang();
+  useLang();
   const [name, setName] = useState("");
   const [pass, setPass] = useState("");
   const [show, setShow] = useState(false);
@@ -67,10 +67,6 @@ export default function Login() {
         <div className="login-meta mono">
           <span>{now.toISOString().slice(11, 19)} UTC</span>
           <span>{t("login.trust")}</span>
-          <span className="langsw" style={{ marginTop: 8 }}>
-            <button type="button" className={lang === "en" ? "on" : ""} onClick={() => setLang("en")}>EN</button>
-            <button type="button" className={lang === "ru" ? "on" : ""} onClick={() => setLang("ru")}>RU</button>
-          </span>
         </div>
       </div>
     </div>

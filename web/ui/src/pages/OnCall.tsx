@@ -6,12 +6,14 @@ import { toast } from "../components/Toasts";
 import Select from "../components/Select";
 import Modal from "../components/Modal";
 import { useLang, t } from "../i18n";
+import { useNavigate } from "react-router-dom";
 
 const DAY = 86400e3;
 
 export default function OnCall() {
   const [offset, setOffset] = useState(0);
   const [ovrId, setOvrId] = useState<string | null>(null);
+  const nav = useNavigate();
   useLang();
   const oncall = useList<Oncall[]>("oncall", "/oncall");
   const schedules = useList<Schedule[]>("schedules", "/schedules", 60000);
@@ -41,7 +43,10 @@ export default function OnCall() {
               <h3>{oc.schedule_name}</h3>
               <div className="who"><span className="usw" style={{ background: userColor(oc.user) }} />{oc.user ? uname(oc.user) : <span className="none">{t("oc.nobody")}</span>}</div>
               <div className="next">{t("oc.handoff")} → <b>{fmtT(oc.next_handoff)}</b></div>
-              <button className="btn xs ghost" onClick={() => setOvrId(oc.schedule_id)}>{t("oc.ovr")}</button>
+              <div style={{ display: "flex", gap: 6 }}>
+                <button className="btn xs ghost" onClick={() => setOvrId(oc.schedule_id)}>{t("oc.ovr")}</button>
+                <button className="btn xs" onClick={() => nav(`/schedules/${oc.schedule_id}`)}>{t("oc.editPlan")}</button>
+              </div>
               {ovrId === oc.schedule_id && <OvrModal sid={oc.schedule_id} sname={oc.schedule_name} users={users.data || []}
                 done={() => { setOvrId(null); qc.invalidateQueries(); }} />}
             </div>
@@ -61,6 +66,7 @@ export default function OnCall() {
 function WeekCal({ s, from, to, monday, ovrUsers }: { s: Schedule; from: string; to: string; monday: Date; ovrUsers: User[] }) {
   const shifts = useQuery({ queryKey: ["shifts", s.id, from], queryFn: () => get<Shift[]>(`/schedules/${s.id}/shifts?from=${from}&to=${to}`), refetchInterval: 60000 });
   const qc = useQueryClient();
+  const nav = useNavigate();
   const [ovr, setOvr] = useState<{ day?: Date } | null>(null);
   const cols: { d: Date; blks: Shift[] }[] = Array.from({ length: 7 }, (_, i) => ({
     d: new Date(monday.getTime() + i * DAY), blks: [],
@@ -76,7 +82,10 @@ function WeekCal({ s, from, to, monday, ovrUsers }: { s: Schedule; from: string;
   const today = new Date();
   return (
     <div className="week">
-      <h4>{s.name} <button className="btn xs ghost" style={{ marginLeft: 8 }} onClick={() => setOvr({})}>{t("oc.ovr")}</button></h4>
+      <h4>{s.name}
+        <button className="btn xs ghost" style={{ marginLeft: 8 }} onClick={() => setOvr({})}>{t("oc.ovr")}</button>
+        <button className="btn xs" onClick={() => nav(`/schedules/${s.id}`)}>{t("oc.editPlan")}</button>
+      </h4>
       {ovr && <OvrModal sid={s.id} sname={s.name} users={ovrUsers} day={ovr.day}
         done={() => { setOvr(null); qc.invalidateQueries(); }} />}
       <div className="cal">

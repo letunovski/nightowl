@@ -4,11 +4,13 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { fmtT, fmtHM, days } from "../util";
 import { toast } from "../components/Toasts";
 import Select from "../components/Select";
+import { useLang, setLang } from "../i18n";
 
 export default function Me() {
   const me = useQuery({ queryKey: ["me"], queryFn: () => get<{ user: User }>("/me") });
   const schedules = useList<Schedule[]>("schedules", "/schedules", 60000);
   const qc = useQueryClient();
+  const lang = useLang();
   const [p, setP] = useState("");
   const u = me.data?.user;
   const [rules, setRules] = useState<{ delay_seconds: number; channel: string; to?: string }[] | null>(null);
@@ -49,6 +51,9 @@ export default function Me() {
           <label className="f">telegram id <input className="in xs" placeholder="chat id" value={tg}
             onChange={e => setContact({ email: em, tg: e.target.value })} /></label>
           <label className="f">new password <input className="in xs" type="password" value={p} onChange={e => setP(e.target.value)} placeholder="leave blank to keep" /></label>
+          <label className="f">interface language
+            <Select value={lang} onChange={v => setLang(v as "en" | "ru")}
+              options={[{ value: "en", label: "English" }, { value: "ru", label: "Русский" }]} /></label>
         </div></div>
         <div className="panel"><h3>my notification rules</h3><div className="body">
           <div className="muted" style={{ fontSize: 11, marginBottom: 8 }}>when you're paged: first channel fires instantly, later ones escalate to you on delay</div>

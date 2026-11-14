@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { get, post, del, GroupDetail, Group, Policy, Schedule, Incident } from "../api";
+import { get, post, del, GroupDetail, Group, Policy, Schedule, Incident, User } from "../api";
 import { fmtT, age, until, isZero, userColor, uname } from "../util";
 import { toast } from "./Toasts";
 import Select from "./Select";
@@ -10,7 +10,7 @@ import { useLang, t } from "../i18n";
 const kv = (k: string, v: React.ReactNode) =>
   <div className="kv" key={k}><span>{k}</span><span className="mono">{v}</span></div>;
 
-function useDrawerWidth() {
+export function useDrawerWidth() {
   const [w, setW] = useState(() => {
     const v = +(localStorage.getItem("dw-w") || 0);
     return v >= 360 ? v : 460;
@@ -38,17 +38,19 @@ function useDrawerWidth() {
   return { w, grab, dbl };
 }
 
-export default function Drawer({ id, policies, schedules, close }: {
-  id: string; policies: Policy[]; schedules: Schedule[]; close: () => void;
+export default function Drawer({ id, policies, schedules, close, onInc }: {
+  id: string; policies: Policy[]; schedules: Schedule[]; close: () => void; onInc?: (id: string) => void;
 }) {
   const qc = useQueryClient();
   const d = useQuery({ queryKey: ["group", id], queryFn: () => get<GroupDetail>(`/groups/${id}`), refetchInterval: 3000 });
   const inc = useQuery({ queryKey: ["incidents"], queryFn: () => get<Incident[]>("/incidents"), refetchInterval: 10000 });
+  const users = useQuery({ queryKey: ["users"], queryFn: () => get<User[]>("/users"), staleTime: 60000 });
   const refresh = () => qc.invalidateQueries();
   const { w, grab, dbl } = useDrawerWidth();
   useLang();
   const [newInc, setNewInc] = useState(false);
   const [newTitle, setNewTitle] = useState("");
+  const [newCmd, setNewCmd] = useState("");
   const [confirmDel, setConfirmDel] = useState(false);
   const grip = (
     <div className="dw-grab" role="separator" aria-orientation="vertical" aria-label="resize drawer"
@@ -63,9 +65,10 @@ export default function Drawer({ id, policies, schedules, close }: {
   const pol = policies.find(p => p.id === g.policy_id);
 
   const createInc = async () => {
-    const ni = await post<Incident>("/incidents", { title: newTitle || g.title });
+    const ni = await post<Incident>("/incidents", { title: newTitle || g.title, commander: newCmd || undefined });
     await post(`/incidents/${ni.id}/alerts`, { group_id: id });
     setNewInc(false); toast("linked to incident"); refresh();
+    onInc?.(ni.id);
   };
 
   const act = async (a: string) => {
@@ -111,7 +114,7 @@ export default function Drawer({ id, policies, schedules, close }: {
             <button className="btn xs accent" onClick={() => act("resolve")}>{t("a.resolve")}</button>
           </>}
           {g.status === "resolved" && <button className="btn xs danger" onClick={() => setConfirmDel(true)}>delete group</button>}
-          {g.incident_id ? <a className="btn xs ghost" href={"/incidents/" + g.incident_id}>{t("a.open")}</a>
+          {g.incident_id ? <button className="btn xs ghost" onClick={() => onInc?.(g.incident_id!)}>{t("dw.openInc")}</button>
             : <Select value="" placeholder={t("dw.toIncident")} onChange={async v => {
                 if (!v) return;
                 if (v === "__new") { setNewTitle(g.title); setNewInc(true); return; }
@@ -122,11 +125,14 @@ export default function Drawer({ id, policies, schedules, close }: {
                   .map(i => ({ value: i.id, label: i.title.slice(0, 34) }))]} />}
         </div>
         {newInc && (
-          <Modal title={t("dw.declare")} onClose={() => setNewInc(false)}>
+          <Modal title={t("dw.declare")} onClose={() => setNewInc(false)} w={440}>
             <label className="f">title
               <input className="in" value={newTitle} autoFocus placeholder="what's on fire"
                 onChange={e => setNewTitle(e.target.value)}
                 onKeyDown={e => { if (e.key === "Enter") createInc(); }} /></label>
+            <label className="f">{t("dw.commander")}
+              <Select value={newCmd} onChange={setNewCmd}
+                options={(users.data || []).map(u => ({ value: u.name, label: u.name }))} /></label>
             <div className="m-foot">
               <button className="btn xs" onClick={() => setNewInc(false)}>{t("a.cancel")}</button>
               <button className="btn xs accent" onClick={createInc}>{t("dw.declareBtn")}</button>

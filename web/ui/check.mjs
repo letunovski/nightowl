@@ -16,63 +16,65 @@ await p.click("button.accent");
 await p.waitForSelector(".q-tbl", { timeout: 8000 });
 await sleep(600);
 
-// 1. incident declare flow
+// no langsw in topbar
+console.log("langsw in topbar:", await p.$(".topbar .langsw") !== null);
+
+// 1. declare incident from drawer -> auto-opens incident drawer
 await p.click(".q-tbl tbody tr");
 await p.waitForSelector(".dw-actions", { timeout: 5000 });
 await sleep(400);
 const sels = await p.$$(".dw-actions .vsel");
-await sels[sels.length - 1].click();           // incident select
-await sleep(300);
-await shot("inc-menu");
-const opts = await p.$$(".sel-pop .sel-it");
-await opts[0].click();                          // "+ declare new incident"
-await sleep(400);
-await shot("inc-modal");
-const hasModal = await p.$(".m-card input.in") !== null;
-if (hasModal) {
-  await p.click(".m-card .m-foot .btn.accent");  // declare + link (title prefilled)
-  await sleep(800);
-  await shot("inc-linked");
+if (sels.length) {
+  await sels[sels.length - 1].click(); await sleep(300);
+  const opts = await p.$$(".sel-pop .sel-it");
+  await opts[0].click(); await sleep(400);                 // declare new incident
+  await shot("inc-declare");
+  const btn = await p.$(".m-card .m-foot .btn.accent");
+  if (btn) { await btn.click(); await sleep(1200); }       // declare + link -> auto open
 }
-const linked = await p.$eval(".dw-actions", e => e.textContent);
-console.log("incident modal:", hasModal, "| after:", linked.slice(0, 90));
+const incTitle = await p.$eval(".dw-head .dw-title", e => e.textContent).catch(() => null);
+const isIncDrawer = await p.$$eval(".dw-actions .btn", bs => bs.some(b => b.textContent === "investigating"));
+console.log("incident drawer auto-opened:", isIncDrawer, "| title:", incTitle);
+await shot("inc-drawer");
 
-// 2. oncall: click a day -> override modal prefilled
+// 2. incidents page: row click -> drawer
+await p.goto("http://127.0.0.1:47820/incidents", { waitUntil: "networkidle0" });
+await sleep(700);
+await shot("incidents");
+const row = await p.$(".tblwrap tbody tr");
+if (row) { await row.click(); await sleep(900); }
+const incDrawer2 = await p.$$eval(".dw-actions .btn", bs => bs.some(b => b.textContent === "investigating")).catch(() => false);
+console.log("incidents row click -> drawer:", incDrawer2, "| url:", p.url().includes("/incidents/") ? "NAVIGATED (bad)" : "stayed (good)");
+await shot("inc-drawer2");
+await p.keyboard.press("Escape").catch(() => {});
+const xc = await p.$(".dw-head .btn"); if (xc) await xc.click();
+
+// 3. oncall: edit plan button + day click
 await p.goto("http://127.0.0.1:47820/oncall", { waitUntil: "networkidle0" });
 await sleep(800);
-const cols = await p.$$(".calcol");
-await cols[3].click();                          // click a day column
-await sleep(400);
-await shot("ovr-modal");
-const ovr = await p.evaluate(() => {
-  const m = document.querySelector(".m-card");
-  if (!m) return null;
-  const ins = [...m.querySelectorAll("input")].map(i => i.value);
-  return { title: m.querySelector(".m-head b")?.textContent, vals: ins };
-});
-console.log("override modal:", JSON.stringify(ovr));
-// pick a user + save
-const osel = await p.$(".m-card .vsel");
-if (osel) {
-  await osel.click(); await sleep(250);
-  await p.click(".sel-pop .sel-it"); await sleep(200);
-  await p.click(".m-card .m-foot .btn.accent"); await sleep(900);
-  await shot("ovr-saved");
-  const ovrBlocks = await p.$$eval(".cal .ovrtag", els => els.map(e => e.textContent));
-  console.log("override blocks:", JSON.stringify(ovrBlocks));
-}
+const editPlan = await p.$$eval(".card .btn", bs => bs.map(x => x.textContent));
+console.log("card buttons:", JSON.stringify(editPlan));
+await shot("oncall");
 
-// 3. RU switch
-const switched = await p.evaluate(() => {
-  const btns = [...document.querySelectorAll(".langsw button")];
-  const ru = btns.find(b => b.textContent === "RU");
-  if (!ru) return false; ru.click(); return true;
+// 4. language select lives in profile
+await p.goto("http://127.0.0.1:47820/me", { waitUntil: "networkidle0" });
+await sleep(700);
+await shot("me");
+const langSel = await p.$$eval(".vsel", els => els.length);
+console.log("me selects:", langSel);
+const ruBtn = await p.evaluate(() => {
+  const sels = [...document.querySelectorAll(".vsel")];
+  const lang = sels.find(s => s.textContent.includes("English"));
+  if (!lang) return false;
+  lang.querySelector("button").click();
+  setTimeout(() => {
+    const it = [...document.querySelectorAll(".sel-it")].find(o => o.textContent === "Русский");
+    if (it) it.click();
+  }, 200);
+  return true;
 });
-await sleep(500);
-await shot("ru-shell");
-const nav = await p.$$eval(".side nav a", els => els.slice(0, 4).map(e => e.textContent.trim()));
-console.log("RU click:", switched);
-console.log("RU nav:", JSON.stringify(nav));
-
+await sleep(700);
+await shot("me-ru");
+console.log("RU nav sample:", JSON.stringify(await p.$$eval(".side nav a", e => e.slice(0, 3).map(x => x.textContent.trim()))));
 console.log("console errors:", errs.length ? errs : "none");
 await b.close();
