@@ -6,6 +6,7 @@ import { fmtT } from "../util";
 import Select from "../components/Select";
 import DateTime from "../components/DateTime";
 import { Confirm } from "../components/Modal";
+import EditDrawer from "../components/EditDrawer";
 import { useLang, t } from "../i18n";
 
 export default function Silences() {
@@ -16,12 +17,13 @@ export default function Silences() {
   const [mins, setMins] = useState(60);
   const [start, setStart] = useState(new Date());
   const [delS, setDelS] = useState<Silence | null>(null);
+  const [nw, setNw] = useState(false);
   useLang();
   const now = new Date();
 
   return (
     <>
-      <div className="tb"><b>{(sil.data || []).length} {t("sil.count")}</b><span className="muted">{t("sil.sub")}</span></div>
+      <div className="tb"><b>{(sil.data || []).length} {t("sil.count")}</b><button className="btn xs accent" onClick={() => setNw(true)}>{t("sil.new")}</button><span className="muted">{t("sil.sub")}</span></div>
       <div className="tblwrap"><table>
         <thead><tr><th>{t("sil.matchers")}</th><th>{t("sil.comment")}</th><th>{t("sil.window")}</th><th>{t("sil.state")}</th><th></th></tr></thead>
         <tbody>{(sil.data || []).map(s => {
@@ -36,22 +38,22 @@ export default function Silences() {
             </tr>);
         })}</tbody>
       </table></div>
-      <form className="form" onSubmit={async e => {
-        e.preventDefault();
-        await post("/silences", { matchers: m, comment, starts_at: start.toISOString(), ends_at: new Date(start.getTime() + mins * 60e3).toISOString() });
-        toast(t("sil.created")); setM({}); setComment(""); setStart(new Date()); qc.invalidateQueries();
-      }}>
-        <b>{t("sil.new")}</b>
-        <input className="in xs" style={{ width: 200 }} placeholder={t("sil.matchPh")} required
-          value={Object.entries(m).map(([k, v]) => `${k}=${v}`).join(",")}
-          onChange={e => setM(Object.fromEntries(e.target.value.split(",").filter(Boolean).map(p => { const [k, ...r] = p.split("="); return [k.trim(), r.join("=").trim()]; })))} />
-        <input className="in xs" placeholder={t("sil.comment")} value={comment} onChange={e => setComment(e.target.value)} />
-        <DateTime value={start} onChange={setStart} />
-        <Select value={String(mins)} onChange={v => setMins(+v)}
-          options={[30, 60, 120, 480, 1440].map(x => ({ value: String(x), label: x >= 60 ? x / 60 + "h" : x + "m" }))} />
-        <button className="btn xs accent">{t("a.create")}</button>
-      </form>
-      {delS && <Confirm title={t("sil.delQ")} body={delS.comment || Object.keys(delS.matchers).join(" ")} onNo={() => setDelS(null)}
+      {nw && <EditDrawer title={t("sil.new")} close={() => setNw(false)}>
+        <form className="form" onSubmit={async e => {
+          e.preventDefault();
+          await post("/silences", { matchers: m, comment, starts_at: start.toISOString(), ends_at: new Date(start.getTime() + mins * 60e3).toISOString() });
+          toast(t("sil.created")); setM({}); setComment(""); setStart(new Date()); setNw(false); qc.invalidateQueries();
+        }}>
+          <input className="in" placeholder={t("sil.matchPh")} required
+            value={Object.entries(m).map(([k, v]) => `${k}=${v}`).join(",")}
+            onChange={e => setM(Object.fromEntries(e.target.value.split(",").filter(Boolean).map(p => { const [k, ...r] = p.split("="); return [k.trim(), r.join("=").trim()]; })))} />
+          <input className="in" placeholder={t("sil.comment")} value={comment} onChange={e => setComment(e.target.value)} />
+          <DateTime value={start} onChange={setStart} />
+          <Select value={String(mins)} onChange={v => setMins(+v)}
+            options={[30, 60, 120, 480, 1440].map(x => ({ value: String(x), label: x >= 60 ? x / 60 + "h" : x + "m" }))} />
+          <button className="btn accent">{t("a.create")}</button>
+        </form>
+      </EditDrawer>}      {delS && <Confirm title={t("sil.delQ")} body={delS.comment || Object.keys(delS.matchers).join(" ")} onNo={() => setDelS(null)}
         onYes={async () => { await del("/silences/" + delS.id); setDelS(null); qc.invalidateQueries(); }} />}
     </>
   );

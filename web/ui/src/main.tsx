@@ -10,9 +10,7 @@ import OnCall from "./pages/OnCall";
 import Incidents from "./pages/Incidents";
 import Me from "./pages/Me";
 import Schedules from "./pages/Schedules";
-import ScheduleEdit from "./pages/ScheduleEdit";
 import Policies from "./pages/Policies";
-import PolicyEdit from "./pages/PolicyEdit";
 import Users from "./pages/Users";
 import Teams from "./pages/Teams";
 import Silences from "./pages/Silences";
@@ -36,9 +34,9 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
             <Route path="/incidents" element={<Incidents />} />
             <Route path="/me" element={<Me />} />
             <Route path="/schedules" element={<Schedules />} />
-            <Route path="/schedules/:id" element={<ScheduleEdit />} />
+            <Route path="/schedules/:id" element={<Schedules />} />
             <Route path="/policies" element={<Policies />} />
-            <Route path="/policies/:id" element={<PolicyEdit />} />
+            <Route path="/policies/:id" element={<Policies />} />
             <Route path="/users" element={<Users />} />
             <Route path="/teams" element={<Teams />} />
             <Route path="/silences" element={<Silences />} />

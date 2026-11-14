@@ -5,6 +5,7 @@ import { toast } from "../components/Toasts";
 import { fmtSecs } from "../util";
 import Select from "../components/Select";
 import { Confirm } from "../components/Modal";
+import EditDrawer from "../components/EditDrawer";
 import { useLang, t } from "../i18n";
 
 const CH = ["log", "webhook", "ntfy", "telegram", "email", "sms", "voice"];
@@ -30,7 +31,7 @@ export default function Users() {
         <thead><tr><th>{t("usr.name")}</th><th>{t("usr.role")}</th><th>{t("usr.email")}</th><th>{t("usr.telegram")}</th><th>{t("usr.rules")}</th><th></th></tr></thead>
         <tbody>{(users.data || []).map(u => (
           <tr key={u.id} className="row">
-            <td>{u.name}</td><td className="mono muted">{u.role || "member"}</td>
+            <td>{u.name}</td><td className="mono muted">{u.role === "user" ? "member" : u.role || "member"}</td>
             <td className="muted">{u.email || "—"}</td><td className="mono muted">{u.telegram_id || u.phone || "—"}</td>
             <td className="muted" style={{ fontSize: 11 }}>{(u.rules || []).map(r => `+${fmtSecs(r.delay_seconds)} ${r.channel}`).join(" · ") || t("usr.rulesDefault")}</td>
             <td><div className="row-actions">
@@ -39,7 +40,9 @@ export default function Users() {
             </div></td>
           </tr>))}</tbody>
       </table></div>
-      {(edit || nw) && <UserForm u={edit} onSave={save} onCancel={() => { setEdit(null); setNw(false); }} />}
+      {(edit || nw) && <EditDrawer title={edit ? t('usr.editTitle') : t('usr.newUser')} close={() => { setEdit(null); setNw(false); }}>
+        <UserForm u={edit} onSave={save} onCancel={() => { setEdit(null); setNw(false); }} />
+      </EditDrawer>}
       {delU && <Confirm title={t("usr.delQ")} body={delU.name} onNo={() => setDel(null)}
         onYes={async () => { await del("/users/" + delU.id); setDel(null); qc.invalidateQueries(); }} />}
     </>
@@ -51,8 +54,7 @@ function UserForm({ u, onSave, onCancel }: { u: User | null; onSave: (u: User & 
   useLang();
   const addRule = () => setF({ ...f, rules: [...(f.rules || []), { delay_seconds: 60, channel: "ntfy" }] });
   return (
-    <div className="editor-card" style={{ marginTop: 14 }}>
-      <h4>{u ? t("usr.editUser") + " " + u.name : t("usr.newUser")}</h4>
+    <div>
       <div className="frow">
         <label className="f">{t("usr.name")}<input className="in xs" value={f.name} onChange={e => setF({ ...f, name: e.target.value })} /></label>
         <label className="f">{t("usr.role")}<Select value={f.role || "member"} onChange={v => setF({ ...f, role: v })}

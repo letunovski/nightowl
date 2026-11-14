@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { useParams, useNavigate } from "react-router-dom";
 import { get, post, del, Policy, Step, Target, Schedule, User, Team, useList } from "../api";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "../components/Toasts";
@@ -9,9 +8,7 @@ import { useLang, t } from "../i18n";
 
 const KINDS = ["schedule", "user", "team", "webhook", "ntfy", "telegram", "log"];
 
-export default function PolicyEdit() {
-  const { id } = useParams();
-  const nav = useNavigate();
+export default function PolicyEditor({ id, onDone }: { id: string; onDone: () => void }) {
   const qc = useQueryClient();
   useLang();
   const schedules = useList<Schedule[]>("schedules", "/schedules", 60000);
@@ -28,7 +25,7 @@ export default function PolicyEdit() {
   const save = async () => {
     if (!p.name.trim()) { toast(t("pol.nameReq"), true); return; }
     await post("/policies" + (id === "new" ? "" : "/" + id), p);
-    toast(t("pol.saved")); qc.invalidateQueries(); nav("/policies");
+    toast(t("pol.saved")); qc.invalidateQueries(); onDone();
   };
   const updStep = (i: number, s: Partial<Step>) => setP(x => ({ ...x, steps: x.steps.map((st, j) => j === i ? { ...st, ...s } : st) }));
   const updTgt = (si: number, ti: number, tg: Partial<Target>) =>
@@ -46,7 +43,7 @@ export default function PolicyEdit() {
         <button className="btn accent" onClick={save}>{t("a.save")}</button>
         {id !== "new" && <button className="btn danger" onClick={() => setConfirmDel(true)}>{t("a.delete")}</button>}
         {confirmDel && <Confirm title={t("pol.delQ")} body={p.name} onNo={() => setConfirmDel(false)}
-          onYes={async () => { setConfirmDel(false); await del("/policies/" + id); qc.invalidateQueries(); nav("/policies"); }} />}
+          onYes={async () => { setConfirmDel(false); await del("/policies/" + id); qc.invalidateQueries(); onDone(); }} />}
       </div>
 
       {p.steps.map((s, i) => (

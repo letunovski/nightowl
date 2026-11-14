@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { useParams, useNavigate } from "react-router-dom";
 import { get, post, del, Schedule, Spec, Layer,  User, useList } from "../api";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "../components/Toasts";
@@ -12,9 +11,7 @@ import { useLang, t } from "../i18n";
 const H = 3600e9;
 const UNITS = [["h", H], ["d", 24 * H], ["w", 168 * H]] as const;
 
-export default function ScheduleEdit() {
-  const { id } = useParams();
-  const nav = useNavigate();
+export default function ScheduleEditor({ id, onDone }: { id: string; onDone: () => void }) {
   const qc = useQueryClient();
   useLang();
   const users = useList<User[]>("users", "/users", 60000);
@@ -34,9 +31,9 @@ export default function ScheduleEdit() {
     if (!name.trim()) { toast(t("sch.nameReq"), true); return; }
     if (id === "new") await post("/schedules", { name, spec });
     else await post("/schedules/" + id, { name, spec });
-    toast(t("sch.saved")); qc.invalidateQueries(); nav("/schedules");
+    toast(t("sch.saved")); qc.invalidateQueries(); onDone();
   };
-  const rm = async () => { await del("/schedules/" + id); toast(t("sch.deleted")); qc.invalidateQueries(); nav("/schedules"); };
+  const rm = async () => { await del("/schedules/" + id); toast(t("sch.deleted")); qc.invalidateQueries(); onDone(); };
   const upd = (i: number, l: Partial<Layer>) => setSpec(s => ({ ...s, layers: s.layers.map((x, j) => j === i ? { ...x, ...l } : x) }));
 
   return (

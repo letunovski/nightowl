@@ -1,57 +1,429 @@
 {
-  "sch.count": { "en": "schedules", "ru": "расписаний", "zh": "排班", "es": "horarios", "de": "Zeitpläne" },
-  "sch.new": { "en": "+ new schedule", "ru": "+ новое расписание", "zh": "+ 新建排班", "es": "+ nuevo horario", "de": "+ neuer Zeitplan" },
-  "sch.colName": { "en": "name", "ru": "название", "zh": "名称", "es": "nombre", "de": "Name" },
-  "sch.colLayers": { "en": "layers", "ru": "слои", "zh": "层", "es": "capas", "de": "Ebenen" },
-  "sch.overrides": { "en": "overrides", "ru": "оверрайды", "zh": "覆盖", "es": "anulaciones", "de": "Overrides" },
-  "sch.edit": { "en": "edit", "ru": "править", "zh": "编辑", "es": "editar", "de": "bearbeiten" },
-  "sch.none": { "en": "no schedules —", "ru": "нет расписаний —", "zh": "暂无排班 —", "es": "sin horarios —", "de": "keine Zeitpläne —" },
-  "sch.noneCta": { "en": "create the first one", "ru": "создайте первое", "zh": "创建第一个", "es": "crear el primero", "de": "ersten anlegen" },
-  "sch.loading": { "en": "loading…", "ru": "загрузка…", "zh": "加载中…", "es": "cargando…", "de": "lädt…" },
-  "sch.nameReq": { "en": "name required", "ru": "укажите название", "zh": "请填写名称", "es": "nombre obligatorio", "de": "Name erforderlich" },
-  "sch.saved": { "en": "saved", "ru": "сохранено", "zh": "已保存", "es": "guardado", "de": "gespeichert" },
-  "sch.deleted": { "en": "deleted", "ru": "удалено", "zh": "已删除", "es": "eliminado", "de": "gelöscht" },
-  "sch.namePh": { "en": "schedule name", "ru": "название расписания", "zh": "排班名称", "es": "nombre del horario", "de": "Zeitplanname" },
-  "sch.addLayer": { "en": "+ layer", "ru": "+ слой", "zh": "+ 层", "es": "+ capa", "de": "+ Ebene" },
-  "sch.userPh": { "en": "user…", "ru": "пользователь…", "zh": "用户…", "es": "usuario…", "de": "Nutzer…" },
-  "sch.needLayer": { "en": "add at least one layer — a layer is a rotation of users over a period", "ru": "добавьте хотя бы один слой — слой это ротация пользователей за период", "zh": "至少添加一个层——层即按周期轮换的用户", "es": "añade al menos una capa — una capa es una rotación de usuarios por periodo", "de": "mindestens eine Ebene hinzufügen — eine Ebene ist eine Rotation von Nutzern über einen Zeitraum" },
-  "sch.layerTitle": { "en": "layer — rotation", "ru": "слой — ротация", "zh": "层——轮换", "es": "capa — rotación", "de": "Ebene — Rotation" },
-  "sch.remove": { "en": "remove", "ru": "убрать", "zh": "移除", "es": "quitar", "de": "entfernen" },
-  "sch.moveDown": { "en": "move down", "ru": "ниже", "zh": "下移", "es": "bajar", "de": "nach unten" },
-  "sch.period": { "en": "period", "ru": "период", "zh": "周期", "es": "periodo", "de": "Zeitraum" },
-  "sch.anchor": { "en": "anchor (rotation starts)", "ru": "якорь (старт ротации)", "zh": "锚点（轮换开始）", "es": "ancla (inicio de rotación)", "de": "Anker (Rotationsbeginn)" },
-  "sch.rotOrder": { "en": "rotation order", "ru": "порядок ротации", "zh": "轮换顺序", "es": "orden de rotación", "de": "Rotationsreihenfolge" },
-  "sch.addUserPh": { "en": "+ user", "ru": "+ пользователь", "zh": "+ 用户", "es": "+ usuario", "de": "+ Nutzer" },
-  "sch.windows": { "en": "windows (empty = 24/7)", "ru": "окна (пусто = 24/7)", "zh": "时间窗（留空 = 24/7）", "es": "ventanas (vacío = 24/7)", "de": "Fenster (leer = 24/7)" },
-  "sch.addWindow": { "en": "+ window", "ru": "+ окно", "zh": "+ 时间窗", "es": "+ ventana", "de": "+ Fenster" },
-  "pol.count": { "en": "policies", "ru": "политик", "zh": "策略", "es": "políticas", "de": "Richtlinien" },
-  "pol.new": { "en": "+ new policy", "ru": "+ новая политика", "zh": "+ 新建策略", "es": "+ nueva política", "de": "+ neue Richtlinie" },
-  "pol.colName": { "en": "name", "ru": "название", "zh": "名称", "es": "nombre", "de": "Name" },
-  "pol.colService": { "en": "service", "ru": "сервис", "zh": "服务", "es": "servicio", "de": "Dienst" },
-  "pol.colFlow": { "en": "flow", "ru": "цепочка", "zh": "流程", "es": "flujo", "de": "Ablauf" },
-  "pol.default": { "en": "default", "ru": "по умолчанию", "zh": "默认", "es": "predeterminada", "de": "Standard" },
-  "pol.repeat": { "en": "repeat", "ru": "повторять", "zh": "重复", "es": "repetir", "de": "wiederholen" },
-  "pol.tgSchedule": { "en": "on-call:", "ru": "дежурство:", "zh": "值班:", "es": "guardia:", "de": "Bereitschaft:" },
-  "pol.tgUser": { "en": "user:", "ru": "пользователь:", "zh": "用户:", "es": "usuario:", "de": "Nutzer:" },
-  "pol.tgTeam": { "en": "team:", "ru": "команда:", "zh": "团队:", "es": "equipo:", "de": "Team:" },
-  "pol.edit": { "en": "edit", "ru": "править", "zh": "编辑", "es": "editar", "de": "bearbeiten" },
-  "pol.none": { "en": "no policies —", "ru": "нет политик —", "zh": "暂无策略 —", "es": "sin políticas —", "de": "keine Richtlinien —" },
-  "pol.noneCta": { "en": "create one", "ru": "создайте", "zh": "创建一个", "es": "crear una", "de": "eine anlegen" },
-  "pol.noneTail": { "en": "so alerts know who to page", "ru": "чтобы алерты знали кого пейджить", "zh": "告警才知道呼叫谁", "es": "para que las alertas sepan a quién avisar", "de": "damit Alerts wissen, wen sie anrufen sollen" },
-  "pol.loading": { "en": "loading…", "ru": "загрузка…", "zh": "加载中…", "es": "cargando…", "de": "lädt…" },
-  "pol.nameReq": { "en": "name required", "ru": "укажите название", "zh": "请填写名称", "es": "nombre obligatorio", "de": "Name erforderlich" },
-  "pol.saved": { "en": "saved", "ru": "сохранено", "zh": "已保存", "es": "guardado", "de": "gespeichert" },
-  "pol.namePh": { "en": "policy name", "ru": "название политики", "zh": "策略名称", "es": "nombre de la política", "de": "Richtlinienname" },
-  "pol.servicePh": { "en": "service match (blank = catch-all)", "ru": "сервис (пусто = для всех)", "zh": "服务匹配（留空 = 匹配全部）", "es": "servicio (vacío = todos)", "de": "Dienst (leer = alle)" },
-  "pol.wait": { "en": "wait before step", "ru": "пауза перед шагом", "zh": "步骤前等待", "es": "espera antes del paso", "de": "Wartezeit vor Schritt" },
-  "pol.seconds": { "en": "seconds", "ru": "секунд", "zh": "秒", "es": "segundos", "de": "Sekunden" },
-  "pol.zeroHint": { "en": "(0 = notify immediately)", "ru": "(0 = сразу)", "zh": "（0 = 立即通知）", "es": "(0 = avisar de inmediato)", "de": "(0 = sofort benachrichtigen)" },
-  "pol.removeStep": { "en": "remove step", "ru": "убрать шаг", "zh": "移除步骤", "es": "quitar paso", "de": "Schritt entfernen" },
-  "pol.schedulePh": { "en": "schedule…", "ru": "расписание…", "zh": "排班…", "es": "horario…", "de": "Zeitplan…" },
-  "pol.userPh": { "en": "user…", "ru": "пользователь…", "zh": "用户…", "es": "usuario…", "de": "Nutzer…" },
-  "pol.teamPh": { "en": "team…", "ru": "команда…", "zh": "团队…", "es": "equipo…", "de": "Team…" },
-  "pol.ntfyPh": { "en": "ntfy.sh/topic or topic", "ru": "ntfy.sh/topic или topic", "zh": "ntfy.sh/topic 或 topic", "es": "ntfy.sh/topic o topic", "de": "ntfy.sh/topic oder topic" },
-  "pol.addTarget": { "en": "+ target", "ru": "+ цель", "zh": "+ 目标", "es": "+ destino", "de": "+ Ziel" },
-  "pol.addStep": { "en": "+ step", "ru": "+ шаг", "zh": "+ 步骤", "es": "+ paso", "de": "+ Schritt" },
-  "pol.hint": { "en": "steps escalate: each fires after its wait if nobody acked", "ru": "шаги эскалируют: каждый срабатывает после паузы, если никто не подтвердил", "zh": "步骤逐级升级：若无人确认，每步在等待后触发", "es": "los pasos escalan: cada uno se dispara tras su espera si nadie confirmó", "de": "Schritte eskalieren: jeder feuert nach seiner Wartezeit, wenn niemand bestätigt hat" }
+  "sch.count": {
+    "en": "schedules",
+    "ru": "расписаний",
+    "zh": "排班",
+    "es": "horarios",
+    "de": "Zeitpläne"
+  },
+  "sch.new": {
+    "en": "+ new schedule",
+    "ru": "+ новое расписание",
+    "zh": "+ 新建排班",
+    "es": "+ nuevo horario",
+    "de": "+ neuer Zeitplan"
+  },
+  "sch.colName": {
+    "en": "name",
+    "ru": "название",
+    "zh": "名称",
+    "es": "nombre",
+    "de": "Name"
+  },
+  "sch.colLayers": {
+    "en": "layers",
+    "ru": "слои",
+    "zh": "层",
+    "es": "capas",
+    "de": "Ebenen"
+  },
+  "sch.overrides": {
+    "en": "overrides",
+    "ru": "оверрайды",
+    "zh": "覆盖",
+    "es": "anulaciones",
+    "de": "Overrides"
+  },
+  "sch.edit": {
+    "en": "edit",
+    "ru": "править",
+    "zh": "编辑",
+    "es": "editar",
+    "de": "bearbeiten"
+  },
+  "sch.none": {
+    "en": "no schedules —",
+    "ru": "нет расписаний —",
+    "zh": "暂无排班 —",
+    "es": "sin horarios —",
+    "de": "keine Zeitpläne —"
+  },
+  "sch.noneCta": {
+    "en": "create the first one",
+    "ru": "создайте первое",
+    "zh": "创建第一个",
+    "es": "crear el primero",
+    "de": "ersten anlegen"
+  },
+  "sch.loading": {
+    "en": "loading…",
+    "ru": "загрузка…",
+    "zh": "加载中…",
+    "es": "cargando…",
+    "de": "lädt…"
+  },
+  "sch.nameReq": {
+    "en": "name required",
+    "ru": "укажите название",
+    "zh": "请填写名称",
+    "es": "nombre obligatorio",
+    "de": "Name erforderlich"
+  },
+  "sch.saved": {
+    "en": "saved",
+    "ru": "сохранено",
+    "zh": "已保存",
+    "es": "guardado",
+    "de": "gespeichert"
+  },
+  "sch.deleted": {
+    "en": "deleted",
+    "ru": "удалено",
+    "zh": "已删除",
+    "es": "eliminado",
+    "de": "gelöscht"
+  },
+  "sch.namePh": {
+    "en": "schedule name",
+    "ru": "название расписания",
+    "zh": "排班名称",
+    "es": "nombre del horario",
+    "de": "Zeitplanname"
+  },
+  "sch.addLayer": {
+    "en": "+ layer",
+    "ru": "+ слой",
+    "zh": "+ 层",
+    "es": "+ capa",
+    "de": "+ Ebene"
+  },
+  "sch.userPh": {
+    "en": "user…",
+    "ru": "пользователь…",
+    "zh": "用户…",
+    "es": "usuario…",
+    "de": "Nutzer…"
+  },
+  "sch.needLayer": {
+    "en": "add at least one layer — a layer is a rotation of users over a period",
+    "ru": "добавьте хотя бы один слой — слой это ротация пользователей за период",
+    "zh": "至少添加一个层——层即按周期轮换的用户",
+    "es": "añade al menos una capa — una capa es una rotación de usuarios por periodo",
+    "de": "mindestens eine Ebene hinzufügen — eine Ebene ist eine Rotation von Nutzern über einen Zeitraum"
+  },
+  "sch.layerTitle": {
+    "en": "layer — rotation",
+    "ru": "слой — ротация",
+    "zh": "层——轮换",
+    "es": "capa — rotación",
+    "de": "Ebene — Rotation"
+  },
+  "sch.remove": {
+    "en": "remove",
+    "ru": "убрать",
+    "zh": "移除",
+    "es": "quitar",
+    "de": "entfernen"
+  },
+  "sch.moveDown": {
+    "en": "move down",
+    "ru": "ниже",
+    "zh": "下移",
+    "es": "bajar",
+    "de": "nach unten"
+  },
+  "sch.period": {
+    "en": "period",
+    "ru": "период",
+    "zh": "周期",
+    "es": "periodo",
+    "de": "Zeitraum"
+  },
+  "sch.anchor": {
+    "en": "anchor (rotation starts)",
+    "ru": "якорь (старт ротации)",
+    "zh": "锚点（轮换开始）",
+    "es": "ancla (inicio de rotación)",
+    "de": "Anker (Rotationsbeginn)"
+  },
+  "sch.rotOrder": {
+    "en": "rotation order",
+    "ru": "порядок ротации",
+    "zh": "轮换顺序",
+    "es": "orden de rotación",
+    "de": "Rotationsreihenfolge"
+  },
+  "sch.addUserPh": {
+    "en": "+ user",
+    "ru": "+ пользователь",
+    "zh": "+ 用户",
+    "es": "+ usuario",
+    "de": "+ Nutzer"
+  },
+  "sch.windows": {
+    "en": "windows (empty = 24/7)",
+    "ru": "окна (пусто = 24/7)",
+    "zh": "时间窗（留空 = 24/7）",
+    "es": "ventanas (vacío = 24/7)",
+    "de": "Fenster (leer = 24/7)"
+  },
+  "sch.addWindow": {
+    "en": "+ window",
+    "ru": "+ окно",
+    "zh": "+ 时间窗",
+    "es": "+ ventana",
+    "de": "+ Fenster"
+  },
+  "pol.count": {
+    "en": "policies",
+    "ru": "политик",
+    "zh": "策略",
+    "es": "políticas",
+    "de": "Richtlinien"
+  },
+  "pol.new": {
+    "en": "+ new policy",
+    "ru": "+ новая политика",
+    "zh": "+ 新建策略",
+    "es": "+ nueva política",
+    "de": "+ neue Richtlinie"
+  },
+  "pol.colName": {
+    "en": "name",
+    "ru": "название",
+    "zh": "名称",
+    "es": "nombre",
+    "de": "Name"
+  },
+  "pol.colService": {
+    "en": "service",
+    "ru": "сервис",
+    "zh": "服务",
+    "es": "servicio",
+    "de": "Dienst"
+  },
+  "pol.colFlow": {
+    "en": "flow",
+    "ru": "цепочка",
+    "zh": "流程",
+    "es": "flujo",
+    "de": "Ablauf"
+  },
+  "pol.default": {
+    "en": "default",
+    "ru": "по умолчанию",
+    "zh": "默认",
+    "es": "predeterminada",
+    "de": "Standard"
+  },
+  "pol.repeat": {
+    "en": "repeat",
+    "ru": "повторять",
+    "zh": "重复",
+    "es": "repetir",
+    "de": "wiederholen"
+  },
+  "pol.tgSchedule": {
+    "en": "on-call:",
+    "ru": "дежурство:",
+    "zh": "值班:",
+    "es": "guardia:",
+    "de": "Bereitschaft:"
+  },
+  "pol.tgUser": {
+    "en": "user:",
+    "ru": "пользователь:",
+    "zh": "用户:",
+    "es": "usuario:",
+    "de": "Nutzer:"
+  },
+  "pol.tgTeam": {
+    "en": "team:",
+    "ru": "команда:",
+    "zh": "团队:",
+    "es": "equipo:",
+    "de": "Team:"
+  },
+  "pol.edit": {
+    "en": "edit",
+    "ru": "править",
+    "zh": "编辑",
+    "es": "editar",
+    "de": "bearbeiten"
+  },
+  "pol.none": {
+    "en": "no policies —",
+    "ru": "нет политик —",
+    "zh": "暂无策略 —",
+    "es": "sin políticas —",
+    "de": "keine Richtlinien —"
+  },
+  "pol.noneCta": {
+    "en": "create one",
+    "ru": "создайте",
+    "zh": "创建一个",
+    "es": "crear una",
+    "de": "eine anlegen"
+  },
+  "pol.noneTail": {
+    "en": "so alerts know who to page",
+    "ru": "чтобы алерты знали кого пейджить",
+    "zh": "告警才知道呼叫谁",
+    "es": "para que las alertas sepan a quién avisar",
+    "de": "damit Alerts wissen, wen sie anrufen sollen"
+  },
+  "pol.loading": {
+    "en": "loading…",
+    "ru": "загрузка…",
+    "zh": "加载中…",
+    "es": "cargando…",
+    "de": "lädt…"
+  },
+  "pol.nameReq": {
+    "en": "name required",
+    "ru": "укажите название",
+    "zh": "请填写名称",
+    "es": "nombre obligatorio",
+    "de": "Name erforderlich"
+  },
+  "pol.saved": {
+    "en": "saved",
+    "ru": "сохранено",
+    "zh": "已保存",
+    "es": "guardado",
+    "de": "gespeichert"
+  },
+  "pol.namePh": {
+    "en": "policy name",
+    "ru": "название политики",
+    "zh": "策略名称",
+    "es": "nombre de la política",
+    "de": "Richtlinienname"
+  },
+  "pol.servicePh": {
+    "en": "service match (blank = catch-all)",
+    "ru": "сервис (пусто = для всех)",
+    "zh": "服务匹配（留空 = 匹配全部）",
+    "es": "servicio (vacío = todos)",
+    "de": "Dienst (leer = alle)"
+  },
+  "pol.wait": {
+    "en": "wait before step",
+    "ru": "пауза перед шагом",
+    "zh": "步骤前等待",
+    "es": "espera antes del paso",
+    "de": "Wartezeit vor Schritt"
+  },
+  "pol.seconds": {
+    "en": "seconds",
+    "ru": "секунд",
+    "zh": "秒",
+    "es": "segundos",
+    "de": "Sekunden"
+  },
+  "pol.zeroHint": {
+    "en": "(0 = notify immediately)",
+    "ru": "(0 = сразу)",
+    "zh": "（0 = 立即通知）",
+    "es": "(0 = avisar de inmediato)",
+    "de": "(0 = sofort benachrichtigen)"
+  },
+  "pol.removeStep": {
+    "en": "remove step",
+    "ru": "убрать шаг",
+    "zh": "移除步骤",
+    "es": "quitar paso",
+    "de": "Schritt entfernen"
+  },
+  "pol.schedulePh": {
+    "en": "schedule…",
+    "ru": "расписание…",
+    "zh": "排班…",
+    "es": "horario…",
+    "de": "Zeitplan…"
+  },
+  "pol.userPh": {
+    "en": "user…",
+    "ru": "пользователь…",
+    "zh": "用户…",
+    "es": "usuario…",
+    "de": "Nutzer…"
+  },
+  "pol.teamPh": {
+    "en": "team…",
+    "ru": "команда…",
+    "zh": "团队…",
+    "es": "equipo…",
+    "de": "Team…"
+  },
+  "pol.ntfyPh": {
+    "en": "ntfy.sh/topic or topic",
+    "ru": "ntfy.sh/topic или topic",
+    "zh": "ntfy.sh/topic 或 topic",
+    "es": "ntfy.sh/topic o topic",
+    "de": "ntfy.sh/topic oder topic"
+  },
+  "pol.addTarget": {
+    "en": "+ target",
+    "ru": "+ цель",
+    "zh": "+ 目标",
+    "es": "+ destino",
+    "de": "+ Ziel"
+  },
+  "pol.addStep": {
+    "en": "+ step",
+    "ru": "+ шаг",
+    "zh": "+ 步骤",
+    "es": "+ paso",
+    "de": "+ Schritt"
+  },
+  "pol.hint": {
+    "en": "steps escalate: each fires after its wait if nobody acked",
+    "ru": "шаги эскалируют: каждый срабатывает после паузы, если никто не подтвердил",
+    "zh": "步骤逐级升级：若无人确认，每步在等待后触发",
+    "es": "los pasos escalan: cada uno se dispara tras su espera si nadie confirmó",
+    "de": "Schritte eskalieren: jeder feuert nach seiner Wartezeit, wenn niemand bestätigt hat"
+  },
+  "sch.colOvr": {
+    "en": "ovr",
+    "ru": "овр.",
+    "zh": "覆盖",
+    "es": "sust.",
+    "de": "Überst."
+  },
+  "sch.newTitle": {
+    "en": "new schedule",
+    "ru": "новое расписание",
+    "zh": "新建排班",
+    "es": "nuevo horario",
+    "de": "neuer Zeitplan"
+  },
+  "sch.editTitle": {
+    "en": "edit schedule",
+    "ru": "правка расписания",
+    "zh": "编辑排班",
+    "es": "editar horario",
+    "de": "Zeitplan bearbeiten"
+  },
+  "pol.newTitle": {
+    "en": "new policy",
+    "ru": "новая политика",
+    "zh": "新建策略",
+    "es": "nueva política",
+    "de": "neue Richtlinie"
+  },
+  "pol.editTitle": {
+    "en": "edit policy",
+    "ru": "правка политики",
+    "zh": "编辑策略",
+    "es": "editar política",
+    "de": "Richtlinie bearbeiten"
+  },
+  "usr.editTitle": {
+    "en": "edit user",
+    "ru": "правка пользователя",
+    "zh": "编辑用户",
+    "es": "editar usuario",
+    "de": "Benutzer bearbeiten"
+  }
 }

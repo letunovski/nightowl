@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "../components/Toasts";
 import { fmtT } from "../util";
 import Select from "../components/Select";
+import EditDrawer from "../components/EditDrawer";
 import { useLang, t } from "../i18n";
 
 const KINDS = [["generic", "int.kGeneric"], ["alertmanager", "int.kAm"]];
@@ -14,6 +15,7 @@ export default function Integrations() {
   const [name, setName] = useState("");
   const [kind, setKind] = useState("generic");
   const [sel, setSel] = useState<string | null>(null);
+  const [nw, setNw] = useState(false);
   useLang();
   const it = (ints.data || []).find(i => i.id === sel);
 
@@ -22,6 +24,7 @@ export default function Integrations() {
   return (
     <>
       <div className="tb"><b>{(ints.data || []).length} {t("int.title")}</b>
+        <button className="btn xs accent" onClick={() => setNw(true)}>{t("int.new")}</button>
         <span className="muted">{t("int.sub")}</span></div>
       <div className="tblwrap"><table>
         <thead><tr><th>{t("int.name")}</th><th>{t("int.kind")}</th><th>{t("int.token")}</th><th>{t("int.createdAt")}</th><th></th></tr></thead>
@@ -45,16 +48,17 @@ route:
   -H 'Content-Type: application/json' \\
   -d '{"title":"disk full","service":"db-1","severity":"critical"}'`}</pre>
         </div>)}
-      <form className="form" onSubmit={async e => {
-        e.preventDefault();
-        const r = await post<Integration>("/integrations", { name, kind });
-        toast(t("int.created")); setName(""); setSel(r.id); qc.invalidateQueries();
-      }}>
-        <b>{t("int.new")}</b>
-        <input className="in xs" placeholder={t("int.name")} required value={name} onChange={e => setName(e.target.value)} />
-        <Select value={kind} onChange={setKind} options={KINDS.map(([k, l]) => ({ value: k, label: t(l) }))} />
-        <button className="btn xs accent">{t("a.create")}</button>
-      </form>
+      {nw && <EditDrawer title={t("int.new")} close={() => setNw(false)}>
+        <form className="form" onSubmit={async e => {
+          e.preventDefault();
+          const r = await post<Integration>("/integrations", { name, kind });
+          toast(t("int.created")); setName(""); setSel(r.id); setNw(false); qc.invalidateQueries();
+        }}>
+          <input className="in" placeholder={t("int.name")} required value={name} onChange={e => setName(e.target.value)} />
+          <Select value={kind} onChange={setKind} options={KINDS.map(([k, l]) => ({ value: k, label: t(l) }))} />
+          <button className="btn accent">{t("a.create")}</button>
+        </form>
+      </EditDrawer>}
       <div className="muted" style={{ fontSize: 11, marginTop: 10 }}>
         {t("int.anon")} <span className="mono">POST /api/v0/alerts</span> {t("int.and")} <span className="mono">POST /api/v0/integrations/alertmanager</span>
       </div>
