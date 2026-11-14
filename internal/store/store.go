@@ -22,8 +22,23 @@ func Open(path string) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
+	// :memory: gives each pooled conn its own empty db — pin to one.
+	if path == ":memory:" {
+		db.SetMaxOpenConns(1)
+	}
 	if _, err := db.Exec(schema); err != nil {
 		return nil, fmt.Errorf("migrate: %w", err)
+	}
+	for _, c := range groupColumns {
+		var n int
+		if err := db.QueryRow(`SELECT count(*) FROM pragma_table_info('alert_groups') WHERE name=?`, c[0]).Scan(&n); err != nil {
+			return nil, err
+		}
+		if n == 0 {
+			if _, err := db.Exec(`ALTER TABLE alert_groups ADD COLUMN ` + c[0] + ` ` + c[1]); err != nil {
+				return nil, fmt.Errorf("migrate alert_groups.%s: %w", c[0], err)
+			}
+		}
 	}
 	for _, c := range userColumns {
 		var n int
@@ -126,9 +141,27 @@ CREATE TABLE IF NOT EXISTS pending_notifications (
     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
 );
 CREATE INDEX IF NOT EXISTS idx_pending_due ON pending_notifications(status, due_at);
+CREATE TABLE IF NOT EXISTS incidents (
+    id TEXT PRIMARY KEY, title TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'investigating', -- investigating|identified|monitoring|resolved
+    commander TEXT DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+    resolved_at TEXT
+);
+CREATE TABLE IF NOT EXISTS incident_updates (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    incident_id TEXT NOT NULL REFERENCES incidents(id) ON DELETE CASCADE,
+    author TEXT DEFAULT '', text TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE INDEX IF NOT EXISTS idx_iupd ON incident_updates(incident_id);
 `
 
 // extra user columns are added via migrate() so existing dbs upgrade.
+var groupColumns = [][2]string{
+	{"incident_id", "TEXT NOT NULL DEFAULT ''"},
+}
+
 var userColumns = [][2]string{
 	{"role", "TEXT NOT NULL DEFAULT 'member'"},
 	{"password_hash", "TEXT DEFAULT ''"},

@@ -4,7 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { fireTest } from "../api";
 
 type Item = { label: string; hint?: string; run: () => void };
-const LINKS = ["queue", "oncall", "schedules", "policies", "users", "teams", "silences", "integrations", "deliveries", "reports", "import"];
+const LINKS = ["queue", "incidents", "oncall", "schedules", "policies", "users", "teams", "silences", "integrations", "deliveries", "reports", "import", "me"];
 
 export default function Palette({ close }: { close: () => void }) {
   const nav = useNavigate();

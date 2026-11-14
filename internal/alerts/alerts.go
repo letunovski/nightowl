@@ -58,6 +58,7 @@ type Group struct {
 	AlertCount    int               `json:"alert_count"`
 	CreatedAt     time.Time         `json:"created_at"`
 	LastAlertAt   time.Time         `json:"last_alert_at"`
+	IncidentID    string            `json:"incident_id,omitempty"`
 }
 
 func (g Group) Silenced(now time.Time) bool {

@@ -7,6 +7,9 @@ import Shell from "./components/Shell";
 import Login from "./pages/Login";
 import Queue from "./pages/Queue";
 import OnCall from "./pages/OnCall";
+import Incidents from "./pages/Incidents";
+import IncidentDetail from "./pages/IncidentDetail";
+import Me from "./pages/Me";
 import Schedules from "./pages/Schedules";
 import ScheduleEdit from "./pages/ScheduleEdit";
 import Policies from "./pages/Policies";
@@ -31,6 +34,9 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
             <Route path="/" element={<Navigate to="/queue" replace />} />
             <Route path="/queue" element={<Queue />} />
             <Route path="/oncall" element={<OnCall />} />
+            <Route path="/incidents" element={<Incidents />} />
+            <Route path="/incidents/:id" element={<IncidentDetail />} />
+            <Route path="/me" element={<Me />} />
             <Route path="/schedules" element={<Schedules />} />
             <Route path="/schedules/:id" element={<ScheduleEdit />} />
             <Route path="/policies" element={<Policies />} />

@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { get, post, del, GroupDetail, Group, Policy, Schedule } from "../api";
+import { get, post, del, GroupDetail, Group, Policy, Schedule, Incident } from "../api";
 import { fmtT, age, until, isZero, userColor, uname } from "../util";
 import { toast } from "./Toasts";
 
@@ -11,10 +11,15 @@ export default function Drawer({ id, policies, schedules, close }: {
 }) {
   const qc = useQueryClient();
   const d = useQuery({ queryKey: ["group", id], queryFn: () => get<GroupDetail>(`/groups/${id}`), refetchInterval: 3000 });
-  if (!d.data) return null;
+  const inc = useQuery({ queryKey: ["incidents"], queryFn: () => get<Incident[]>("/incidents"), refetchInterval: 10000 });
+  const refresh = () => qc.invalidateQueries();
+  if (!d.data) return (
+    <div className="drawer"><div className="dw"><div className="dw-head">
+      <span className="dw-title muted">loading…</span>
+      <button className="btn xs" onClick={close} aria-label="Close">✕</button>
+    </div></div></div>);
   const g = d.data.group;
   const pol = policies.find(p => p.id === g.policy_id);
-  const refresh = () => { qc.invalidateQueries(); };
 
   const act = async (a: string) => {
     if (a === "ack") await post(`/groups/${id}/ack`, { by: "you" });
@@ -29,7 +34,7 @@ export default function Drawer({ id, policies, schedules, close }: {
       <div className="tl" key={"e" + e.id}><span className="tl-t mono">{new Date(e.received_at).toLocaleTimeString("en-GB")}</span>
         <span className={"dot " + (e.status === "firing" ? "firing" : e.status === "resolved" ? "ok" : "info")} />
         <div>alert <b>{e.status}</b> received
-          {e.payload && e.payload !== "{}" && e.payload !== "null" && <details><summary className="muted mono">payload</summary><pre className="mono">{pretty(e.payload)}</pre></details>}
+          {!!e.payload && e.payload !== "{}" && <details><summary className="muted mono">payload</summary><pre className="mono">{pretty(e.payload)}</pre></details>}
         </div></div>) })),
     ...(d.data.notifications || []).map(n => ({ t: n.sent_at, el: (
       <div className="tl" key={"n" + n.id}><span className="tl-t mono">{new Date(n.sent_at).toLocaleTimeString("en-GB")}</span>
@@ -58,6 +63,19 @@ export default function Drawer({ id, policies, schedules, close }: {
             <button className="btn xs accent" onClick={() => act("resolve")}>resolve</button>
           </>}
           {g.status === "resolved" && <button className="btn xs danger" onClick={() => act("delete")}>delete group</button>}
+          {g.incident_id ? <a className="btn xs ghost" href={"/incidents/" + g.incident_id}>→ incident</a>
+            : <select className="in xs" defaultValue="" onChange={async e => {
+                if (!e.target.value) return;
+                if (e.target.value === "new") {
+                  const t = prompt("incident title", g.title);
+                  if (!t) { e.target.value = ""; return; }
+                  const ni = await post<Incident>("/incidents", { title: t });
+                  await post(`/incidents/${ni.id}/alerts`, { group_id: id });
+                } else await post(`/incidents/${e.target.value}/alerts`, { group_id: id });
+                e.target.value = ""; toast("linked to incident"); refresh();
+              }}><option value="">→ incident…</option>
+                <option value="new">declare new…</option>
+                {(inc.data || []).filter(i => i.status !== "resolved").map(i => <option key={i.id} value={i.id}>{i.title.slice(0, 34)}</option>)}</select>}
         </div>
         <div className="dw-sec"><h4>escalation — {pol ? pol.name : "none"}</h4><Stepper g={g} pol={pol} schedules={schedules} /></div>
         <div className="dw-sec"><h4>detail</h4>
@@ -102,7 +120,8 @@ function Stepper({ g, pol, schedules }: { g: Group; pol?: Policy; schedules: Sch
   );
 }
 
-function pretty(p: string) {
+function pretty(p: unknown) {
+  if (typeof p !== "string") return JSON.stringify(p, null, 1);
   try { return JSON.stringify(JSON.parse(p), null, 1); } catch { return p; }
 }
 export { userColor };

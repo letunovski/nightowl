@@ -69,6 +69,13 @@ func (s *Server) routes() {
 	a.HandleFunc("GET /api/v0/oncall", s.oncallNow)
 	a.HandleFunc("GET /api/v0/stats", s.stats)
 	a.HandleFunc("GET /api/v0/report", s.report)
+	a.HandleFunc("GET /api/v0/incidents", s.listIncidents)
+	a.HandleFunc("POST /api/v0/incidents", s.putIncident)
+	a.HandleFunc("GET /api/v0/incidents/{id}", s.getIncident)
+	a.HandleFunc("POST /api/v0/incidents/{id}", s.putIncidentStatus)
+	a.HandleFunc("POST /api/v0/incidents/{id}/alerts", s.linkAlert)
+	a.HandleFunc("DELETE /api/v0/incidents/{id}/alerts/{gid}", s.unlinkAlert)
+	a.HandleFunc("POST /api/v0/incidents/{id}/updates", s.addUpdate)
 	a.HandleFunc("POST /api/v0/alerts", func(w http.ResponseWriter, r *http.Request) { s.ingestGeneric(w, r, "generic") })
 	a.HandleFunc("POST /api/v0/integrations/alertmanager", func(w http.ResponseWriter, r *http.Request) { s.ingestAlertmanager(w, r, "alertmanager") })
 

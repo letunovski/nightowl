@@ -1,10 +1,10 @@
 export default function Logo({ size = 16 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="1.9" strokeLinecap="round">
-      <path d="M5 8c0-2 1-3.5 2.5-4L12 5.5 16.5 4C18 4.5 19 6 19 8c0 5-2.5 9.5-7 9.5S5 13 5 8Z" />
-      <circle cx="9" cy="9.5" r="1.6" fill="#fff" stroke="none" />
-      <circle cx="15" cy="9.5" r="1.6" fill="#fff" stroke="none" />
-      <path d="M11 12.5h2l-1 1.6Z" fill="#fff" stroke="none" />
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2">
+      <circle cx="8.5" cy="12" r="4.2" />
+      <circle cx="15.5" cy="12" r="4.2" />
+      <circle cx="8.5" cy="12" r="1.3" fill="#fff" stroke="none" />
+      <circle cx="15.5" cy="12" r="1.3" fill="#fff" stroke="none" />
     </svg>
   );
 }
@@ -20,4 +20,6 @@ export const icons = {
   deliveries: <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4"><path d="M2 4l6 5 6-5" /><rect x="2" y="3" width="12" height="10" rx="1.5" /></svg>,
   reports: <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4"><path d="M3 13V7M8 13V3M13 13v-7" /><path d="M2 13.5h12" /></svg>,
   import: <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4"><path d="M8 2v8M5 7l3 3 3-3" /><path d="M3 12v1.5A1.5 1.5 0 0 0 4.5 15h7a1.5 1.5 0 0 0 1.5-1.5V12" /></svg>,
+  incidents: <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4"><path d="M8 2l6 11H2L8 2Z" /><path d="M8 6.5V9M8 11v.5" /></svg>,
+  me: <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4"><circle cx="8" cy="5" r="2.8" /><path d="M3 14c0-3 2.2-4.5 5-4.5s5 1.5 5 4.5" /></svg>,
 };

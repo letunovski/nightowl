@@ -20,14 +20,17 @@ export type Group = {
   severity: string; labels: Record<string, string>; annotations: Record<string, string>;
   policy_id: string; step_index: number; step_due_at: string; acked_by?: string;
   acked_at?: string; resolved_at?: string; silenced_until?: string;
-  alert_count: number; created_at: string; last_alert_at: string;
+  alert_count: number; incident_id?: string; created_at: string; last_alert_at: string;
 };
 export type Silence = { id: string; matchers: Record<string, string>; comment: string; starts_at: string; ends_at: string };
 export type Integration = { id: string; name: string; kind: string; token: string; created_at: string };
 export type NotifyAttempt = { id: number; group_id: string; step: number; channel: string; target: string; status: string; error?: string; sent_at: string };
 export type GroupDetail = { group: Group; events: Ev[]; notifications: NotifyAttempt[] };
-export type Ev = { id: string; status: string; payload: string; received_at: string };
+export type Ev = { id: string; status: string; payload: unknown; received_at: string };
 export type Oncall = { schedule_id: string; schedule_name: string; user: string; next_handoff: string };
+export type Incident = { id: string; title: string; status: string; commander: string; created_at: string; resolved_at?: string };
+export type IncidentUpdate = { id: number; incident_id: string; author: string; text: string; created_at: string };
+export type IncidentDetail = { incident: Incident; groups: Group[]; updates: IncidentUpdate[] };
 export type Stats = { firing: number; acked: number; resolved: number; silenced: number; mtta_seconds?: number; mttr_seconds?: number };
 export type Report = { services: Record<string, Record<string, number>>; days: Record<string, number>; groups_total: number; mtta_seconds?: number; mttr_seconds?: number };
 

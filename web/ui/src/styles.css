@@ -290,6 +290,11 @@ table.mini td:last-child { color: var(--text-2); word-break: break-all; }
 .stepflow { font: 400 11px var(--font-mono); color: var(--text-2); }
 .stepflow b { color: var(--accent-text); font-weight: 500; }
 
+.ocpill { display: flex; align-items: center; gap: 7px; font: 400 11.5px var(--font-ui); color: var(--text-2);
+  border: 1px solid var(--line-2); border-radius: 7px; padding: 5px 10px; background: var(--sunken); }
+.ocpill:hover { border-color: var(--line-3); color: var(--text); }
+.ocpill b { color: var(--ok); font-weight: 500; }
+
 /* palette */
 .pal-wrap { position: fixed; inset: 0; z-index: 50; background: oklch(0% 0 0 / 0.55); backdrop-filter: blur(3px); padding-top: 15vh; }
 .pal { width: 500px; margin: 0 auto; background: var(--raised); border: 1px solid var(--line-3); border-radius: 12px; overflow: hidden; box-shadow: 0 24px 64px oklch(0% 0 0 / 0.55), 0 0 0 1px var(--edge-hi); }
@@ -305,17 +310,32 @@ table.mini td:last-child { color: var(--text-2); word-break: break-all; }
 @keyframes tin { from { transform: translateY(5px); opacity: 0; } }
 
 /* login */
-.login-page { height: 100vh; display: flex; align-items: center; justify-content: center; position: relative; z-index: 2; }
-.login-card { width: 320px; background: linear-gradient(180deg, oklch(100% 0 0 / 0.03), transparent 30%), var(--raised);
-  border: 1px solid var(--line-2); border-radius: 14px; padding: 34px 28px;
-  display: flex; flex-direction: column; gap: 13px;
+.login-page { min-height: 100vh; display: flex; align-items: center; justify-content: center; position: relative; z-index: 2; padding: 24px 16px; }
+.login-col { width: 100%; max-width: 368px; display: flex; flex-direction: column; gap: 12px; }
+.login-card { width: 100%; background: linear-gradient(180deg, oklch(100% 0 0 / 0.03), transparent 30%), var(--raised);
+  border: 1px solid var(--line-2); border-radius: 14px; padding: 32px 28px 28px;
+  display: flex; flex-direction: column; gap: 14px;
   box-shadow: 0 24px 64px oklch(0% 0 0 / 0.5), inset 0 1px 0 var(--edge-hi); }
-.login-card .brand { justify-content: center; padding: 0 0 10px; }
+.login-card .brand { justify-content: center; padding: 0 0 8px; }
 .login-card .brand .word { font-size: 19px; text-align: center; }
 .login-card .brand .mark { width: 38px; height: 38px; border-radius: 10px; }
-.login-card .btn.accent { padding: 8px; margin-top: 2px; }
-.login-err { color: var(--firing); font-size: 12px; text-align: center; min-height: 14px; }
-.login-foot { font: 400 10px var(--font-mono); color: var(--text-3); text-align: center; letter-spacing: 0.1em; }
+.login-card .field { display: flex; flex-direction: column; gap: 5px; }
+.login-card .field > label { font: 500 11px var(--font-ui); color: var(--text-2); letter-spacing: 0.04em; text-transform: uppercase; }
+.login-card .in.err { border-color: var(--firing); }
+.login-card .in.err:focus-visible { outline-color: var(--firing); }
+.pass-wrap { position: relative; }
+.pass-wrap .in { width: 100%; padding-right: 52px; }
+.pass-eye { position: absolute; right: 5px; top: 50%; transform: translateY(-50%);
+  background: none; border: none; cursor: pointer; padding: 3px 7px; border-radius: 5px;
+  font: 400 10.5px var(--font-ui); color: var(--text-3); letter-spacing: 0.04em; }
+.pass-eye:hover { color: var(--text); background: var(--sunken); }
+.field-err { font: 400 11.5px var(--font-ui); color: var(--firing); display: flex; align-items: center; gap: 6px; }
+.field-err::before { content: "⚠"; font-size: 11px; }
+.login-card .btn.accent { padding: 8px; margin-top: 4px; }
+.login-card .btn.accent:disabled { opacity: 0.6; cursor: default; }
+.login-meta { display: flex; flex-direction: column; align-items: center; gap: 5px;
+  font: 400 10.5px var(--font-mono); color: var(--text-3); letter-spacing: 0.06em; text-align: center; }
+.login-meta span:first-child { color: var(--text-2); font-size: 12px; font-variant-numeric: tabular-nums; }
 
 /* reports */
 .metric { display: flex; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
@@ -338,7 +358,7 @@ table.mini td:last-child { color: var(--text-2); word-break: break-all; }
 
 @media (max-width: 900px) {
   .side { width: 56px; padding: 14px 8px; }
-  .brand .word, .nav-btn span, .nav-btn kbd, .nav-sec { display: none; }
+  .side .brand .word, .nav-btn span, .nav-btn kbd, .nav-sec { display: none; }
   .side-foot .hint, .side-foot .who, #clock { display: none; }
   .drawer { width: 100vw; }
   .grid2 { grid-template-columns: 1fr; }

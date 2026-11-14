@@ -94,7 +94,7 @@ func (s *Store) Groups(status string) ([]alerts.Group, error) {
 	q := `SELECT id,fingerprint,status,title,service,severity,labels,annotations,
 		COALESCE(policy_id,''),step_index,step_due_at,acked_by,
 		COALESCE(acked_at,''),COALESCE(resolved_at,''),
-		COALESCE(silenced_until,''),alert_count,created_at,last_alert_at FROM alert_groups`
+		COALESCE(silenced_until,''),alert_count,created_at,last_alert_at,COALESCE(incident_id,'') FROM alert_groups`
 	args := []any{}
 	if status != "" {
 		q += ` WHERE status=?`
@@ -113,7 +113,7 @@ func (s *Store) Group(id string) (alerts.Group, error) {
 	rows, err := s.db.Query(`SELECT id,fingerprint,status,title,service,severity,labels,annotations,
 		COALESCE(policy_id,''),step_index,step_due_at,acked_by,
 		COALESCE(acked_at,''),COALESCE(resolved_at,''),
-		COALESCE(silenced_until,''),alert_count,created_at,last_alert_at FROM alert_groups WHERE id=?`, id)
+		COALESCE(silenced_until,''),alert_count,created_at,last_alert_at,COALESCE(incident_id,'') FROM alert_groups WHERE id=?`, id)
 	if err != nil {
 		return alerts.Group{}, err
 	}
@@ -133,7 +133,7 @@ func (s *Store) OpenGroupByFingerprint(fp string) (alerts.Group, error) {
 	rows, err := s.db.Query(`SELECT id,fingerprint,status,title,service,severity,labels,annotations,
 		COALESCE(policy_id,''),step_index,step_due_at,acked_by,
 		COALESCE(acked_at,''),COALESCE(resolved_at,''),
-		COALESCE(silenced_until,''),alert_count,created_at,last_alert_at FROM alert_groups
+		COALESCE(silenced_until,''),alert_count,created_at,last_alert_at,COALESCE(incident_id,'') FROM alert_groups
 		WHERE fingerprint=? AND status != 'resolved' LIMIT 1`, fp)
 	if err != nil {
 		return alerts.Group{}, err
@@ -156,7 +156,7 @@ func (s *Store) DueGroups(now time.Time) ([]alerts.Group, error) {
 	rows, err := s.db.Query(`SELECT id,fingerprint,status,title,service,severity,labels,annotations,
 		COALESCE(policy_id,''),step_index,step_due_at,acked_by,
 		COALESCE(acked_at,''),COALESCE(resolved_at,''),
-		COALESCE(silenced_until,''),alert_count,created_at,last_alert_at FROM alert_groups
+		COALESCE(silenced_until,''),alert_count,created_at,last_alert_at,COALESCE(incident_id,'') FROM alert_groups
 		WHERE status='firing' AND step_due_at <= ?`, ts(now))
 	if err != nil {
 		return nil, err
@@ -305,7 +305,7 @@ func scanGroups(rows rowScanner) ([]alerts.Group, error) {
 		var labels, ann, due, ackAt, resAt, silUntil, created, last string
 		err := rows.Scan(&g.ID, &g.Fingerprint, &g.Status, &g.Title, &g.Service, &g.Severity,
 			&labels, &ann, &g.PolicyID, &g.StepIndex, &due, &g.AckedBy, &ackAt, &resAt,
-			&silUntil, &g.AlertCount, &created, &last)
+			&silUntil, &g.AlertCount, &created, &last, &g.IncidentID)
 		if err != nil {
 			return nil, err
 		}

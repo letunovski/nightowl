@@ -8,6 +8,7 @@ import (
 
 	"golang.org/x/crypto/bcrypt"
 
+	"github.com/nightowl-sh/nightowl/internal/alerts"
 	"github.com/nightowl-sh/nightowl/internal/app"
 	"github.com/nightowl-sh/nightowl/internal/importer"
 	"github.com/nightowl-sh/nightowl/internal/store"
@@ -257,4 +258,140 @@ func (s *Server) report(w http.ResponseWriter, r *http.Request) {
 		out["mttr_seconds"] = resSum / float64(resN)
 	}
 	writeJSON(w, out)
+}
+
+// --- incidents (war room) ---
+
+func (s *Server) listIncidents(w http.ResponseWriter, r *http.Request) {
+	is, err := s.St.Incidents()
+	if err != nil {
+		writeErr(w, 500, err)
+		return
+	}
+	if is == nil {
+		is = []store.Incident{}
+	}
+	writeJSON(w, is)
+}
+
+func (s *Server) putIncident(w http.ResponseWriter, r *http.Request) {
+	var i store.Incident
+	if err := s.decode(r, &i); err != nil {
+		writeErr(w, 400, err)
+		return
+	}
+	if i.Title == "" {
+		writeErr(w, 400, errors.New("title required"))
+		return
+	}
+	if i.ID == "" {
+		i.ID = app.NewID("inc")
+	}
+	if i.Status == "" {
+		i.Status = "investigating"
+	}
+	if err := s.St.PutIncident(i); err != nil {
+		writeErr(w, 500, err)
+		return
+	}
+	got, _ := s.St.Incident(i.ID)
+	writeJSON(w, got)
+}
+
+func (s *Server) getIncident(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	inc, err := s.St.Incident(id)
+	if err != nil {
+		writeErr(w, 404, err)
+		return
+	}
+	groups, _ := s.St.IncidentGroups(id)
+	updates, _ := s.St.IncidentUpdates(id)
+	if groups == nil {
+		groups = []alerts.Group{}
+	}
+	if updates == nil {
+		updates = []store.IncidentUpdate{}
+	}
+	writeJSON(w, map[string]any{"incident": inc, "groups": groups, "updates": updates})
+}
+
+func (s *Server) putIncidentStatus(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	inc, err := s.St.Incident(id)
+	if err != nil {
+		writeErr(w, 404, err)
+		return
+	}
+	var body struct {
+		Status    string `json:"status"`
+		Commander string `json:"commander"`
+		Title     string `json:"title"`
+	}
+	if err := s.decode(r, &body); err != nil {
+		writeErr(w, 400, err)
+		return
+	}
+	if body.Status != "" {
+		inc.Status = body.Status
+		if body.Status == "resolved" && inc.ResolvedAt == nil {
+			now := time.Now().UTC()
+			inc.ResolvedAt = &now
+		}
+		if body.Status != "resolved" {
+			inc.ResolvedAt = nil
+		}
+	}
+	if body.Commander != "" {
+		inc.Commander = body.Commander
+	}
+	if body.Title != "" {
+		inc.Title = body.Title
+	}
+	if err := s.St.PutIncident(inc); err != nil {
+		writeErr(w, 500, err)
+		return
+	}
+	writeJSON(w, inc)
+}
+
+func (s *Server) linkAlert(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		GroupID string `json:"group_id"`
+	}
+	if err := s.decode(r, &body); err != nil || body.GroupID == "" {
+		writeErr(w, 400, errors.New("group_id required"))
+		return
+	}
+	if err := s.St.LinkGroup(body.GroupID, r.PathValue("id")); err != nil {
+		writeErr(w, 500, err)
+		return
+	}
+	writeJSON(w, map[string]bool{"linked": true})
+}
+
+func (s *Server) unlinkAlert(w http.ResponseWriter, r *http.Request) {
+	if err := s.St.LinkGroup(r.PathValue("gid"), ""); err != nil {
+		writeErr(w, 500, err)
+		return
+	}
+	writeJSON(w, map[string]bool{"unlinked": true})
+}
+
+func (s *Server) addUpdate(w http.ResponseWriter, r *http.Request) {
+	var u store.IncidentUpdate
+	if err := s.decode(r, &u); err != nil || u.Text == "" {
+		writeErr(w, 400, errors.New("text required"))
+		return
+	}
+	u.IncidentID = r.PathValue("id")
+	if u.Author == "" {
+		u.Author = "you"
+	}
+	u.CreatedAt = time.Now().UTC()
+	if err := s.St.AddUpdate(u); err != nil {
+		writeErr(w, 500, err)
+		return
+	}
+	writeJSON(w, u)
 }

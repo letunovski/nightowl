@@ -73,6 +73,7 @@ export default function Queue() {
     <>
       <div className="qhead">
         <div className="stats">
+          {chip("open", open.filter(g => !silenced.includes(g)).length, "info", "open")}
           {chip("firing", gs.filter(g => g.status === "firing").length, "firing", "firing")}
           {chip("acked", gs.filter(g => g.status === "acked").length, "acked", "acked")}
           {chip("silenced", silenced.length, "muted", "silenced")}
